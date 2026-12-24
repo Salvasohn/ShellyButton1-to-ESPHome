@@ -1,5 +1,11 @@
 # Changelog
 
+## 00.00.04 — 2026-12-24
+
+- Reconstruct stock user_flags producer, migration, commit/revert and exact 80-byte read / 84-byte config-write operations; distinguish app ROM default size from slot capacity.
+- Audit factory SPIFFS geometry, live/stale page index and five files; retain configuration/authentication values privately, not in reports.
+- Add hash-bound instruction/FS audits and synthetic preflight model; add review gate and read-only diagnostic user_flags/ROM-size checks. No new writer or OTA receiver, no hardware action.
+
 ## 00.00.03 — 2026-12-24
 
 - Reproduce the exact stock rBoot audit against hash-matched original images (six Node tests).

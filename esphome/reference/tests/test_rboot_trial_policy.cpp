@@ -23,17 +23,20 @@ TrialEvidence complete_trial(std::uint8_t candidate = 1) {
   b.real_flash_size = b.configured_flash_size = 0x200000;
   b.app0 = 0x8000;
   b.app1 = 0x108000;
+  b.app0_size = b.app1_size = 0xb2ff0;
   b.fs0 = 0xbb000;
   b.fs1 = 0x1bb000;
   b.fs0_size = b.fs1_size = 0x40000;
   b.magic = 0xe1;
   b.version = 1;
+  b.mode = 0;
   b.slot_count = 2;
   b.current = t.intended_candidate;
   b.previous = t.intended_previous;
   b.unconfirmed = 1;
   b.attempts = 1;
   b.stock_update = 0;
+  b.user_flags = 0;
   t.physical_recovery_path = good;
   t.previous_app = {good, b.previous};
   t.previous_fs = {good, b.previous};
@@ -53,6 +56,9 @@ void reject(ReviewResult expected, Modify modify) {
 int main() {
   assert(evaluate(complete_trial(0)) == ReviewResult::EligibleForReview);
   assert(evaluate(complete_trial(1)) == ReviewResult::EligibleForReview);
+  auto updated_size = complete_trial();
+  updated_size.boot.app0_size = 571408;
+  assert(evaluate(updated_size) == ReviewResult::EligibleForReview);
 
   reject(ReviewResult::NoSession, [](auto &t) { t.session = 0; });
   reject(ReviewResult::BootEvidenceUnavailable, [](auto &t) { t.boot.normal_config_read = {}; });
@@ -62,9 +68,13 @@ int main() {
   reject(ReviewResult::UnexpectedFlashSize, [](auto &t) { t.boot.configured_flash_size = 0; });
   reject(ReviewResult::UnexpectedLayout, [](auto &t) { t.boot.magic = 0; });
   reject(ReviewResult::UnexpectedLayout, [](auto &t) { t.boot.version = 2; });
+  reject(ReviewResult::UnexpectedLayout, [](auto &t) { t.boot.mode = 1; });
+  reject(ReviewResult::UnexpectedLayout, [](auto &t) { t.boot.mode = 2; });
   reject(ReviewResult::UnexpectedLayout, [](auto &t) { t.boot.slot_count = 3; });
   reject(ReviewResult::UnexpectedLayout, [](auto &t) { t.boot.app0 = 0; });
   reject(ReviewResult::UnexpectedLayout, [](auto &t) { t.boot.app1 = 0; });
+  reject(ReviewResult::UnexpectedLayout, [](auto &t) { t.boot.app0_size = 0xb3000; });
+  reject(ReviewResult::UnexpectedLayout, [](auto &t) { t.boot.app1_size = 0; });
   reject(ReviewResult::UnexpectedLayout, [](auto &t) { t.boot.fs0 = 0; });
   reject(ReviewResult::UnexpectedLayout, [](auto &t) { t.boot.fs1 = 0; });
   reject(ReviewResult::UnexpectedLayout, [](auto &t) { t.boot.fs0_size = 0; });
@@ -87,6 +97,9 @@ int main() {
   reject(ReviewResult::NotFirstUnconfirmedTrial, [](auto &t) { t.boot.unconfirmed = 2; });
   reject(ReviewResult::StockUpdateNotClear, [](auto &t) { t.boot.stock_update = 1; });
   reject(ReviewResult::StockUpdateNotClear, [](auto &t) { t.boot.stock_update = 0xff; });
+  reject(ReviewResult::StockUserFlagsNotClear, [](auto &t) { t.boot.user_flags = 1; });
+  reject(ReviewResult::StockUserFlagsNotClear, [](auto &t) { t.boot.user_flags = 2; });
+  reject(ReviewResult::StockUserFlagsNotClear, [](auto &t) { t.boot.user_flags = 0xffffffffu; });
 
   reject(ReviewResult::PhysicalRecoveryNotVerified, [](auto &t) { t.physical_recovery_path = {}; });
   reject(ReviewResult::PreviousAppNotVerified, [](auto &t) { t.previous_app.evidence = {}; });

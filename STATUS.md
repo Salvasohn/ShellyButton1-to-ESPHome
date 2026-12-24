@@ -12,7 +12,9 @@ Repository baseline: `00.00.02` (import from predecessor HomeAssistant `00.00.79
 - Original rBoot config 0x7000, dual app/FS slots. One unconfirmed trial then previous slot; byte 7 remains set and stock checks it. [Evidence](recovery/rboot-analysis.md).
 - Predecessor build: 380,672 B combined rBoot-SPI image versus 425,984 B limit; passive rBoot 380,912 B. Migrated English-label builds measured 380,672 B (STM32 SPI) and 380,880 B (passive GPIO); check current CI for subsequent sizes.
 - Both rBoot diagnostic builds now use the fixed [layout-only adapter](esphome/reference/components/shbtn2_rboot_layout/); no automatic confirmation, OTA/revert receiver or application-level config writer. SDK RF/system writes remain possible.
-- [Review-only trial policy](recovery/trial-policy.md) requires exact slot/layout/flags, physical recovery, alternate app/FS, fresh session-bound WiFi/API/SPI and scoped manual authorization. Mock tested; no runtime evidence provider or write action.
+- Stock FS migration: offset 76 user_flags bit0 set by updater; fallback leaves it unchanged; handler tests entire word, mounts previous FS, filters filenames/skips existing destinations, clears bit0 only and ignores config-writer result. Config writer erases sector 7 and writes 84 B; no tail restoration/readback. [Evidence](recovery/stock-fs-migration.md).
+- Exact factory FS has five active files, 264 active data pages, six active index pages; not a personalized backup. [Inventory](original/reverse-engineering/stock-filesystem-inventory.md).
+- [Review-only trial policy](recovery/trial-policy.md) requires exact slot/layout/flags, physical recovery, alternate app/FS, fresh session-bound WiFi/API/SPI and scoped manual authorization; requires zero user_flags and bounded ROM sizes. Mock tested; no runtime evidence provider or write action.
 
 ## Open blockers and next milestone
 

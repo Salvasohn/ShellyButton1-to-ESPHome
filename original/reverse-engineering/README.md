@@ -9,6 +9,7 @@ All scripts in this directory are project-authored analysis tools. They do not e
 | Stock ZIP manifest and hashes | [Original files](../files/README.md) | [stock_bundle_audit.py](stock_bundle_audit.py) |
 | Embedded STM firmware, GPIO and commands | [STM32](stm32.md) | [stm32_firmware_extract.py](stm32_firmware_extract.py), [stm32_gpio_audit.py](stm32_gpio_audit.py), [stm32_protocol_audit.py](stm32_protocol_audit.py), [stm32_protocol.py](stm32_protocol.py) |
 | ESP SPI schema/defaults and application call path | [ESP8266 SPI](esp8266-spi.md) | [esp_spi_schema_audit.py](esp_spi_schema_audit.py), [esp_spi_defaults_audit.py](esp_spi_defaults_audit.py), [esp_stm_transport_audit.mjs](esp_stm_transport_audit.mjs) |
+| Stock filesystem and migration | [Factory FS inventory](stock-filesystem-inventory.md), [stock FS migration](../../recovery/stock-fs-migration.md) | [inventory](stock_fs_inventory.mjs), [migration](stock_fs_migration_audit.mjs), [flags](stock_rboot_flags_audit.mjs), [model](stock_fs_recovery_model.mjs) |
 | Bootloader and stock update code | [rBoot recovery analysis](../../recovery/rboot-analysis.md) | [rboot_recovery_audit.mjs](rboot_recovery_audit.mjs) |
 | Live stock behavior | [Original software architecture](../software-architecture/README.md) | [stock_readonly_probe.py](stock_readonly_probe.py), [shbtn2_stock_log_probe.py](shbtn2_stock_log_probe.py) |
 
@@ -28,10 +29,13 @@ python original/reverse-engineering/esp_spi_defaults_audit.py original/files/loc
 Extract the specific ESP files locally using your ZIP tool (or `tar` with ZIP support, e.g. bsdtar):
 ```sh
 cd original/files/local
-tar -xf SHBTN-2.zip wifi-button2-1.0/rboot.bin wifi-button2-1.0/wifi-button2.bin
+tar -xf SHBTN-2.zip wifi-button2-1.0/rboot.bin wifi-button2-1.0/wifi-button2.bin wifi-button2-1.0/fs.bin
 cd ../../..
 node original/reverse-engineering/esp_stm_transport_audit.mjs original/files/local/wifi-button2-1.0/wifi-button2.bin
 node original/reverse-engineering/rboot_recovery_audit.mjs original/files/local/wifi-button2-1.0/rboot.bin original/files/local/wifi-button2-1.0/wifi-button2.bin
+node original/reverse-engineering/stock_rboot_flags_audit.mjs original/files/local/wifi-button2-1.0/rboot.bin original/files/local/wifi-button2-1.0/wifi-button2.bin
+node original/reverse-engineering/stock_fs_migration_audit.mjs original/files/local/wifi-button2-1.0/wifi-button2.bin
+node original/reverse-engineering/stock_fs_inventory.mjs original/files/local/wifi-button2-1.0/fs.bin
 ```
 
 The exact-image audits reject mismatching SHA-256 values rather than treating offsets from one build as generic firmware signatures. Use the [inventory](../files/shbtn2-1.14.1-rc1.inventory.json) to validate provenance. Never post raw disassembly or binaries.

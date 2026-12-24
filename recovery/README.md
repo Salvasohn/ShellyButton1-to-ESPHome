@@ -13,7 +13,7 @@ The stock ESP8266 uses Mongoose OS and rBoot with two application/filesystem loc
 | Authenticated `gen1_ota` revert while ESPHome reachable | Pinned upstream implements explicit slot validation and config update | On SHBTN-2 untested; no guarantee if WiFi or power fails |
 | UART recovery with private full flash backup | General ESP8266 recovery route | Access, correct pads/voltage/boot mode and a full private backup must be verified; case opening may be required |
 
-The stock firmware ZIP alone is not a device backup. It does not contain current configuration, credentials or every flash sector.
+The stock firmware ZIP alone is not a device backup. It does not contain current configuration, credentials or every flash sector. [Stock filesystem migration analysis](stock-fs-migration.md) proves that a nonzero independent user_flags word triggers the handler when invoked; file copying skips existing destinations and the stock config writer erases sector 7 but writes only 84 bytes. Preserve both personalized filesystems and the full config sector before considering hardware work.
 
 ## Reference candidate
 

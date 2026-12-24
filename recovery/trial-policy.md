@@ -12,9 +12,10 @@ The dependency-free [policy](host/shbtn2_rboot_trial_policy.h) is intentionally 
 
 | Evidence | Required condition |
 | --- | --- |
-| Boot and layout | Independently verified exact loader, normal configuration read, actual executing slot, both 2 MiB sizes, magic/version, app/FS addresses and sizes |
+| Boot and layout | Independently verified exact loader, normal configuration read, actual executing slot, both 2 MiB sizes, magic/version/normal mode, app/FS addresses, nonzero bounded ROM sizes and expected FS sizes |
 | Trial state | Candidate and previous distinct, both 0 or 1, equal intended slots; executing slot equals candidate; unconfirmed=1, attempts=1 |
 | Stock update flag | Byte 9 demonstrably 0 (conservative gate, **not** an inferred necessary stock state) |
+| Stock FS request | Full 32-bit user_flags at offset 76 demonstrably 0; stock handler tests any nonzero word ([evidence](stock-fs-migration.md)) |
 | Recovery | Verified physical recovery route and previously validated alternate stock image and FS, evidence bound to previous slot |
 | Functional health | WiFi, native API and validated STM32 exchange; passive/SPI-disabled diagnostics cannot qualify |
 | Explicit authorization | Fresh, current-session decision bound to the exact candidate and previous slots |

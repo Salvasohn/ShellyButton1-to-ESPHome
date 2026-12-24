@@ -36,7 +36,7 @@ When a later approved lab build explicitly enables the probe, the following acti
 
 - **Read STM32 Version (CMD5):** validate ACK, reply length and XOR, show version.
 - **Read STM32 Raw Status (CMD1):** only after successful version 8; output five raw hexadecimal bytes. A failure relocks status. Minimum 500 ms between attempts.
-- **Read rBoot Status** (combined build): manually reads 80 bytes from 0x7000, checks flash size, magic, mode, app/FS addresses and sizes; publishes only current/previous/unconfirmed/attempts/update fields. It performs no flash write.
+- **Read rBoot Status** (combined build): manually reads 80 bytes from 0x7000, checks flash size, magic, normal mode, app/FS addresses, bounded ROM sizes and FS sizes; publishes only current/previous/unconfirmed/attempts/update and user_flags fields. It performs no flash write.
 
 The GPIO bus releases its temporary outputs after each attempt. No automatic polling, no STM reset or flash, no LED control, no deep sleep or Home Assistant press events. The layout-only adapter has no application-level rBoot flash writer, update/revert receiver or time-based confirmation. The ESP8266 SDK itself may write RF calibration or system data; the reference is not guaranteed entirely flash-write-free. See [trial review policy](../../recovery/trial-policy.md).
 

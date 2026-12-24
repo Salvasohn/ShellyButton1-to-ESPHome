@@ -32,18 +32,22 @@ struct BootSnapshot {
   std::uint32_t configured_flash_size = 0;
   std::uint32_t app0 = 0;
   std::uint32_t app1 = 0;
+  std::uint32_t app0_size = 0;
+  std::uint32_t app1_size = 0;
   std::uint32_t fs0 = 0;
   std::uint32_t fs1 = 0;
   std::uint32_t fs0_size = 0;
   std::uint32_t fs1_size = 0;
   std::uint8_t magic = 0;
   std::uint8_t version = 0;
+  std::uint8_t mode = 0xff;
   std::uint8_t slot_count = 0;
   std::uint8_t current = kUnknownSlot;
   std::uint8_t previous = kUnknownSlot;
   std::uint8_t unconfirmed = 0xff;
   std::uint8_t attempts = 0xff;
   std::uint8_t stock_update = 0xff;
+  std::uint32_t user_flags = 0xffffffffu;
 };
 
 struct ManualAuthorization {
@@ -75,6 +79,7 @@ enum class ReviewResult {
   SlotMismatch,
   NotFirstUnconfirmedTrial,
   StockUpdateNotClear,
+  StockUserFlagsNotClear,
   PhysicalRecoveryNotVerified,
   PreviousAppNotVerified,
   PreviousFsNotVerified,
@@ -102,8 +107,10 @@ constexpr ReviewResult evaluate(const TrialEvidence &trial) {
     return ReviewResult::BootEvidenceUnavailable;
   if (b.real_flash_size != 0x200000 || b.configured_flash_size != 0x200000)
     return ReviewResult::UnexpectedFlashSize;
-  if (b.magic != 0xe1 || b.version != 1 || b.slot_count != 2 ||
-      b.app0 != 0x8000 || b.app1 != 0x108000 || b.fs0 != 0xbb000 ||
+  if (b.magic != 0xe1 || b.version != 1 || b.mode != 0 || b.slot_count != 2 ||
+      b.app0 != 0x8000 || b.app1 != 0x108000 ||
+      b.app0_size == 0 || b.app0_size > 0xb2ff0 ||
+      b.app1_size == 0 || b.app1_size > 0xb2ff0 || b.fs0 != 0xbb000 ||
       b.fs1 != 0x1bb000 || b.fs0_size != 0x40000 || b.fs1_size != 0x40000)
     return ReviewResult::UnexpectedLayout;
   if (!valid_slot(b.current) || !valid_slot(b.previous) || b.current == b.previous ||
@@ -118,6 +125,8 @@ constexpr ReviewResult evaluate(const TrialEvidence &trial) {
   // Conservative gate, not a claim about stock updater semantics: do not
   // review a trial if the separate stock-update flag is not demonstrably clear.
   if (b.stock_update != 0) return ReviewResult::StockUpdateNotClear;
+  // Stock FS handler tests the entire user_flags word independently of byte 9.
+  if (b.user_flags != 0) return ReviewResult::StockUserFlagsNotClear;
   if (!fresh(trial.physical_recovery_path, trial))
     return ReviewResult::PhysicalRecoveryNotVerified;
   if (!fresh(trial.previous_app.evidence, trial) || trial.previous_app.slot != b.previous)

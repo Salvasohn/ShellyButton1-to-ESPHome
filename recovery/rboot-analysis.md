@@ -28,7 +28,8 @@ The stock manifest and the bootloader's literal table (IRAM 0x4010008C–0x40100
 | 6 | Previous slot |
 | 7 | Unconfirmed flag |
 | 8 | Attempt counter |
-| 9 | Stock-update flag (separate) |
+| 9 | Stock-update flag (fw_updated, separate) |
+| 76 | 32-bit user_flags; stock updater sets bit 0 for FS migration |
 
 ```mermaid
 flowchart TD
@@ -49,7 +50,7 @@ For a valid trial in slot 1, previous slot 0, unconfirmed=1, attempts=0, first b
 
 ## Stock application after fallback
 
-The stock application reads byte 7 at 0x40249975–0x40249989 before the FS upgrade handler (call at 0x402753A1 → 0x402486D0). The handler also checks config offset 76, uses the previous FS slot and includes a previous-filesystem mount failure path. Separate OTA status logic checks byte 9 at 0x402488C4; config setter 0x40248948–0x40248965 writes bytes 7 and 9. Consequently, selecting the previous app does not by itself prove a successful stock boot/FS recovery.
+The stock application reads byte 7 at 0x40249975–0x40249989 before the FS upgrade handler (call at 0x402753A1 → 0x402486D0). The handler also checks config offset 76, uses the previous FS slot and includes a previous-filesystem mount failure path. Separate OTA status logic checks byte 9 at 0x402488C4; config setter 0x40248948–0x40248965 writes bytes 7 and 9. The new [stock FS migration analysis](stock-fs-migration.md) establishes the nonzero user_flags test, previous-slot mount, copy filter, bit0-clear and sector-write behavior. The normal fallback leaves user_flags unchanged; clearing fw_updated is not equivalent to ruling out migration. Selecting the previous app does not by itself prove successful stock boot/FS recovery.
 
 The pinned experimental backend normally confirms boot after 10 s regardless of functional SPI/API health. Its explicit revert logic checks the other image and clears the relevant flags, but relies on a reachable application and safe single-sector flash writes. This is demonstrated by upstream for other models, **not** our SHBTN-2. The former reference's 24 h delay only postponed automatic confirmation. Both current rBoot diagnostic builds use a [layout-only adapter](../esphome/reference/components/shbtn2_rboot_layout/) and do not compile the OTA receiver. The [review-only policy](trial-policy.md) rejects unknown physical recovery, app/FS or functional evidence.
 
