@@ -1,0 +1,25 @@
+# Current engineering status
+
+Repository baseline: `00.00.02` (import from predecessor HomeAssistant `00.00.79`, 2026-12-24). Current version: [VERSION](VERSION). CI/PR status lives in GitHub; do not duplicate long logs here.
+
+## Verified baseline
+
+- Model SHBTN-2 Gen1; stock HTTP single/double/triple/long press events; logical revision prod-2020-10, batch 1. No physical PCB inspection.
+- Exact RC package build `20231107-163903/v1.14.1-rc1-g0617c15`; archive, ESP and embedded STM hashes: [inventory](original/files/shbtn2-1.14.1-rc1.inventory.json).
+- Stock ESP code uses Mongoose GPIO SPI: GPIO12 MISO, 13 MOSI, 14 SCLK, 15 CS0; mode 3, MSB, CS LOW per byte; dummy AA, ACK 79/NACK 1F, up to 5 ACK reads, three 50 µs waits. GPIO16 reset path, GPIO4 unknown. [Evidence](original/reverse-engineering/esp8266-spi.md).
+- STM32L0-compatible register map; exact part, electrical nets unverified. Embedded CMD5 version 8; CMD1 five raw bytes plus checksum; candidate status bits 02/04/08/10 not live events. [Evidence](original/reverse-engineering/stm32.md).
+- [ESPHome reference](esphome/reference/README.md): strict host-tested pure protocol/client/byte/GPIO layers, fixed pin set, 5 µs experimental half-period, default disabled SPI, CMD5 gate for CMD1, 500 ms interval; no LED/reset/sleep or HA events.
+- Original rBoot config 0x7000, dual app/FS slots. One unconfirmed trial then previous slot; byte 7 remains set and stock checks it. [Evidence](recovery/rboot-analysis.md).
+- Predecessor build: 380,672 B combined rBoot-SPI image versus 425,984 B limit; passive rBoot 380,912 B. Migrated English-label builds measured 380,672 B (STM32 SPI) and 380,880 B (passive GPIO); check current CI for subsequent sizes.
+- Combined build has protected AP, manual read-only boot config display, delayed 24 h auto-confirmation; not a verified recovery solution.
+
+## Open blockers and next milestone
+
+1. Design explicit, health-dependent and fail-closed boot confirmation / recovery controller; mock failure paths and build offline. Current timer must not be regarded as a safety gate.
+2. Establish actual installed bootloader/slot, alternate stock app and FS validity, device recovery path, power-latch and GPIO4/reset behavior.
+3. Only in an approved recoverable lab trial: confirm SPI electrical timing and live CMD5 version, correlate CMD1 on real presses/acknowledgement.
+4. Verify LED/battery/power commands, wake/cold-start and restore/repeat-update behavior before declaring a functional port.
+
+## Working rules
+
+[AGENTS.md](AGENTS.md); evidence belongs in technical notes and reproducible tools. No hardware flashed. No manufacturer files, acquisition locators, private settings or generated firmware in Git. Original source records and bytes are archived separately with restricted access.

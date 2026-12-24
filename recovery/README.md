@@ -1,0 +1,32 @@
+# ESPHome to Shelly Button1 — recovery
+
+**Recovery is a release gate.** This project has not yet demonstrated wireless stock recovery on SHBTN-2, and the owner's device remains on its original application.
+
+The stock ESP8266 uses Mongoose OS and rBoot with two application/filesystem locations. The [rBoot analysis](rboot-analysis.md) proves normal unconfirmed-slot selection in the exact bootloader, but the stock filesystem upgrade logic and electrical/power behavior can still prevent a successful restoration.
+
+## Recovery options
+
+| Route | Current evidence | Limit |
+| --- | --- | --- |
+| Stock updater keeps prior app/FS in other slot | Stock firmware manifest and rBoot code | Actual flash contents/active slot unknown; no first-install test |
+| Automatic rBoot fallback | One unconfirmed trial, next boot selects previous slot | Flag 7 remains set; stock FS behavior not verified |
+| Authenticated `gen1_ota` revert while ESPHome reachable | Pinned upstream implements explicit slot validation and config update | On SHBTN-2 untested; no guarantee if WiFi or power fails |
+| UART recovery with private full flash backup | General ESP8266 recovery route | Access, correct pads/voltage/boot mode and a full private backup must be verified; case opening may be required |
+
+The stock firmware ZIP alone is not a device backup. It does not contain current configuration, credentials or every flash sector.
+
+## Reference candidate
+
+The [combined reference build](../esphome/reference/diagnostic_stm32_spi_gen1ota.yaml) contains a protected fallback AP, read-only slot/status diagnostic and a 24-hour time-based confirmation delay (not a permanent health gate). Do not rely on that delay to recover a hanging or inaccessible application. The original bootloader is not intentionally replaced.
+
+The pinned upstream source implements a password-authenticated `revert`; use and validate it only in a controlled, explicitly approved trial with a known recovery path. No operational upload/revert script or prebuilt flashable ZIP is distributed by this project.
+
+## Restoration acceptance criteria
+
+1. Confirm actual stock bootloader/header, flash size, active slot, alternate app and filesystem integrity.
+2. Keep the manufacturer firmware and device-specific backup private and intact.
+3. Prove a bounded trial: no permanent boot confirmation without validated WiFi, API and STM32 communication and explicit authorization; safe behavior for missing connections or crashes.
+4. Verify restoration from each relevant starting slot; verify filesystem, network configuration, button input and STM32 version after return.
+5. Exercise failed trial, power-loss and repeated-update scenarios on a recoverable lab unit before calling the procedure reliable.
+
+Never flash or erase a boot/config sector based solely on a manifest or a successful CI build. The next step is a health-gated trial with an explicitly designed recovery path and host tests. See [porting plan](../esphome/porting/README.md).

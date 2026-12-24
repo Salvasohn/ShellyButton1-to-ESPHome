@@ -1,0 +1,20 @@
+# Private device data and third-party firmware are never published.
+**/secrets.yaml
+**/.esphome/
+**/.pio/
+**/__pycache__/
+*.pyc
+*.bin
+*.elf
+*.hex
+*.zip
+*.dump
+*.dis
+*.log
+*.exe
+**/wifi-button2-*/
+original/files/local/
+outputs/
+reports/
+shbtn2-*.json
+.env

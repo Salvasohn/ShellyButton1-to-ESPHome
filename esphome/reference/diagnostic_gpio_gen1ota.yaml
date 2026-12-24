@@ -1,0 +1,171 @@
+# EXPERIMENTAL, NOT-FLASH-READY SHBTN-2 rBoot-compatible GPIO diagnostics.
+# Based on the existing passive GPIO scanner, but with an experimental Gen1 rBoot OTA backend.
+# No real SHBTN-2 boot/wake/power-latch or rollback test has been done.
+# This is SOURCE CODE, not a confirmed OTA migration for stock Shelly.
+# No GPIO is configured as OUTPUT and no pull-up/pull-down is enabled.
+# GPIO6..11 (flash bus) are explicitly excluded. USB power recommended.
+substitutions:
+  device_name: shelly-button1-gpio-gen1
+  friendly_name: "Shelly Button1 GPIO Diagnostics"
+
+esphome:
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+  comment: "SHBTN-2 Gen1 - read-only GPIO probe; NOT battery ready"
+  on_boot:
+    priority: -100
+    then:
+      - lambda: |-
+          char info[150];
+          snprintf(info, sizeof(info), "chip=%06X flash_real=%u flash_ide=%u heap=%u",
+                   ESP.getChipId(), ESP.getFlashChipRealSize(),
+                   ESP.getFlashChipSize(), ESP.getFreeHeap());
+          id(hardware_data).publish_state(std::string(info));
+          ESP_LOGI("shbtn2", "Readonly probe: %s", info);
+
+esp8266:
+  board: esp_wroom_02
+  restore_from_flash: false
+
+logger:
+  level: INFO
+  baud_rate: 0
+
+api:
+  encryption:
+    key: !secret shelly_button1_api_key
+  reboot_timeout: 0s
+
+# Crucial: stock Shelly uses Mongoose OS + rBoot, NOT ESPHome eboot.
+# The standard ESPHome OTA block is intentionally absent.
+external_components:
+  - source:
+      type: git
+      url: https://github.com/oxynatOr/free-shelly-ota.git
+      ref: 15a03ed337d068e92f9122466a5b99295e706c3f
+      path: experimental/gen1/components
+    components:
+      - gen1_ota
+
+gen1_ota:
+  password: !secret shelly_button1_gen1_ota_password
+  partitions: SHBTN-2-stock.csv
+  exclusive_ap: true
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  fast_connect: true
+  power_save_mode: HIGH
+  reboot_timeout: 0s
+  ap:
+    ssid: "SHBTN2-GPIO-DIAG"
+    password: !secret shelly_button1_fallback_password
+
+# Captive portal omitted to save flash; protected fallback AP remains enabled.
+
+sensor:
+  - platform: wifi_signal
+    name: "WiFi Signal"
+    update_interval: 30s
+  - platform: uptime
+    name: "Uptime"
+    update_interval: 30s
+
+text_sensor:
+  - platform: template
+    name: "Hardware Info"
+    id: hardware_data
+    entity_category: diagnostic
+    update_interval: never
+  - platform: template
+    name: "GPIO Levels"
+    id: gpio_levels
+    entity_category: diagnostic
+    update_interval: never
+  - platform: template
+    name: "GPIO Edge Count"
+    id: gpio_counter
+    entity_category: diagnostic
+    update_interval: never
+  - platform: template
+    name: "Last GPIO Change"
+    id: gpio_last_change
+    entity_category: diagnostic
+    update_interval: never
+  - platform: template
+    name: "ADC A0 (Raw Value)"
+    id: adc_raw
+    entity_category: diagnostic
+    update_interval: never
+
+# Reads ALL normal ESP8266 digital GPIO lines, including potential button
+# and LED pins. GPIO6..GPIO11 MUST stay excluded: connected to SPI flash.
+# GPIO17 is analog-only (A0), observed separately and read-only.
+# Do NOT configure pinMode, pullups, digitalWrite, PWM or deep_sleep.
+# LED outputs cannot be identified via passive sampling when our diagnostic
+# firmware is not actively driving the original LED driver.
+#
+# Every level change that remains stable for 20 ms emits an immediate
+# ESP_LOGI line and updates the "Last GPIO Change" text entity.
+# Log output is available via ESPHome's network logger/API (baud_rate 0).
+interval:
+  - interval: 10ms
+    then:
+      - lambda: |-
+          static const uint8_t gpios[] = {0, 1, 2, 3, 4, 5, 12, 13, 14, 15, 16};
+          static uint8_t stable[11] = {0};
+          static uint8_t candidate[11] = {0};
+          static uint32_t candidate_since[11] = {0};
+          static uint32_t edges[11] = {0};
+          static bool initialized = false;
+          static uint32_t last_report = 0;
+          const uint32_t now_ms = millis();
+
+          for (int i = 0; i < 11; ++i) {
+            const uint8_t raw = digitalRead(gpios[i]) == HIGH ? 1 : 0;
+            if (!initialized) {
+              stable[i] = raw;
+              candidate[i] = raw;
+              candidate_since[i] = now_ms;
+              continue;
+            }
+
+            // Ignore bounce/glitches shorter than 20 ms.
+            if (raw != candidate[i]) {
+              candidate[i] = raw;
+              candidate_since[i] = now_ms;
+            }
+            if (candidate[i] != stable[i] &&
+                (now_ms - candidate_since[i]) >= 20) {
+              const uint8_t previous = stable[i];
+              stable[i] = candidate[i];
+              ++edges[i];
+              char change[110];
+              snprintf(change, sizeof(change),
+                       "GPIO%u %s -> %s @%lums (edge %lu)",
+                       gpios[i], previous ? "HIGH" : "LOW",
+                       stable[i] ? "HIGH" : "LOW",
+                       static_cast<unsigned long>(now_ms),
+                       static_cast<unsigned long>(edges[i]));
+              ESP_LOGI("shbtn2_gpio", "%s", change);
+              id(gpio_last_change).publish_state(std::string(change));
+            }
+          }
+          initialized = true;
+          if (now_ms - last_report < 1000) return;
+          last_report = now_ms;
+
+          std::string levels;
+          std::string counts;
+          char entry[26];
+          for (int i = 0; i < 11; ++i) {
+            snprintf(entry, sizeof(entry), "%u:%u ", gpios[i], stable[i]);
+            levels += entry;
+            snprintf(entry, sizeof(entry), "%u:%lu ", gpios[i],
+                     static_cast<unsigned long>(edges[i]));
+            counts += entry;
+          }
+          id(gpio_levels).publish_state(levels);
+          id(gpio_counter).publish_state(counts);
+          id(adc_raw).publish_state(std::to_string(analogRead(A0)));

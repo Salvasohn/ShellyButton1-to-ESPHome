@@ -1,0 +1,19 @@
+# Changelog
+
+All version numbers in this repository follow `XX.XX.XX`; source-project version ranges below are historical provenance, not tags in this repository.
+
+## 00.00.02 — 2026-12-24
+
+- Import and reorganize the completed HomeAssistant research through version 00.00.79 in an independent English-language repository.
+- Preserve Python/Node/C++ analysis and tests; translate documentation and ESPHome UI labels; require an explicit private host in stock log probe.
+- Document hardware, stock software architecture, porting strategy, reference application and rBoot recovery. Record original-file hashes and build IDs, not third-party binaries or acquisition locations; retain acquisition records only in the restricted internal archive.
+- Add MIT license for project-authored material, attribution, compact status and agent rules, PR-only compile/test checks and immutable version-tag workflow.
+- Consolidate the unreleased bootstrap into one clean feature commit; no hardware installation, new physical test or confirmed recovery.
+
+### Prior engineering milestones (2026-12-23/24; predecessor 00.00.68–00.00.79)
+
+- Inspected stock Mongoose ZIP manifests and built a model-specific experimental rBoot configuration.
+- Reconstructed the embedded STM firmware and command lengths; identified candidate press masks, then prepared transport-independent protocol core and restricted client.
+- Established STM-side GPIO register operations, ESP stock configuration schema and compiled SPI defaults; correlated the active stock STM software SPI path and reset references.
+- Added injected GPIO byte bus, manual ESPHome probe and strict mock tests (00.00.78); verified both ordinary diagnostic build targets.
+- Verified original rBoot fallback branch and stock FS upgrade concern, built combined rBoot/SPI trial candidate (00.00.79), converted image 380,672 bytes and size check passed. Details in [rBoot analysis](recovery/rboot-analysis.md).
