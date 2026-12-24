@@ -24,7 +24,7 @@ flowchart LR
     E <-->|2.4 GHz WiFi| HA[Home Assistant / network clients]
 ```
 
-The Micro-USB port is a charging connection, not a demonstrated UART programming interface. The low-power latch and wake mechanism are not yet established. Do not apply 5 V to MCU pins.
+The Micro-USB port is a charging connection, not a demonstrated UART programming interface. The low-power latch and wake mechanism are not yet established. See the [boot, power and access investigation](boot-power-interfaces.md) for precise reset/update paths, STM32 lifecycle evidence and a non-invasive access checklist. Do not apply 5 V to MCU pins.
 
 ## ESP8266-side lines
 
@@ -36,8 +36,8 @@ The stock application's compiled defaults and actual call chain establish the fo
 | 13 | MOSI, output | Static; PCB unmeasured |
 | 14 | SCLK, idle HIGH | Static; PCB unmeasured |
 | 15 | CS0, active LOW per byte | Static; PCB unmeasured; boot strap |
-| 16 | STM reset path, LOW then HIGH then input | Static; physical wiring unverified |
-| 4 | Used in STM reset and firmware-flash preparation | Exact electrical role unknown |
+| 16 | STM reset path, nominal 50 ms LOW, 10 µs HIGH, then input | Static; physical wiring unverified |
+| 4 | Input after normal reset; asserted HIGH before STM updater reset, LOW after ACK helper | Static updater boot-select candidate, physical BOOT0 net unknown |
 | 6–11 | ESP8266 flash bus | Excluded from GPIO experiments |
 
 GPIO15 is a bootstrapping pin. Do not assume its behavior after the diagnostic releases it. GPIO4/16 are deliberately untouched by the current SPI diagnostic.
@@ -55,7 +55,7 @@ The firmware image's address layout matches the STM32L0 family, but the exact pa
 | PB6 | Read input | 0x0B36, 0x0BD6 |
 | PC15 | Read input | 0x0644 |
 
-These are STM port identifiers, not ESP GPIO numbers. Button, LED, SPI1, power switch/latch, reset and charging paths cannot be assigned physically from these operations alone. See [STM32 evidence](../original/reverse-engineering/stm32.md).
+Further analysis establishes PA1 as a lifecycle-correlated output, PA4–PA7 as SPI1 AF0 configuration and PC14 as a status-snapshot pulse/release path. See [boot and power evidence](boot-power-interfaces.md) for the full pin-role evidence. These are STM port identifiers, not ESP GPIO numbers. Button, LED, SPI1, power switch/latch, reset and charging paths cannot be assigned physically from these operations alone. See [STM32 evidence](../original/reverse-engineering/stm32.md).
 
 ## Flash
 

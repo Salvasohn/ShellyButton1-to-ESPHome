@@ -6,7 +6,7 @@ Repository baseline: `00.00.02` (import from predecessor HomeAssistant `00.00.79
 
 - Model SHBTN-2 Gen1; stock HTTP single/double/triple/long press events; logical revision prod-2020-10, batch 1. No physical PCB inspection.
 - Exact RC package build `20231107-163903/v1.14.1-rc1-g0617c15`; archive, ESP and embedded STM hashes: [inventory](original/files/shbtn2-1.14.1-rc1.inventory.json).
-- Stock ESP code uses Mongoose GPIO SPI: GPIO12 MISO, 13 MOSI, 14 SCLK, 15 CS0; mode 3, MSB, CS LOW per byte; dummy AA, ACK 79/NACK 1F, up to 5 ACK reads, three 50 µs waits. GPIO16 reset path, GPIO4 unknown. [Evidence](original/reverse-engineering/esp8266-spi.md).
+- Stock ESP code uses Mongoose GPIO SPI: GPIO12 MISO, 13 MOSI, 14 SCLK, 15 CS0; mode 3, MSB, CS LOW per byte; dummy AA, ACK 79/NACK 1F, up to 5 ACK reads, three 50 µs waits. GPIO16 reset path; GPIO4 asserted before companion updater reset, released after ACK, strong boot-select candidate. [Evidence](original/reverse-engineering/esp8266-spi.md).
 - STM32L0-compatible register map; exact part, electrical nets unverified. Embedded CMD5 version 8; CMD1 five raw bytes plus checksum; candidate status bits 02/04/08/10 not live events. [Evidence](original/reverse-engineering/stm32.md).
 - [ESPHome reference](esphome/reference/README.md): strict host-tested pure protocol/client/byte/GPIO layers, fixed pin set, 5 µs experimental half-period, default disabled SPI, CMD5 gate for CMD1, 500 ms interval; no LED/reset/sleep or HA events.
 - Original rBoot config 0x7000, dual app/FS slots. One unconfirmed trial then previous slot; byte 7 remains set and stock checks it. [Evidence](recovery/rboot-analysis.md).
@@ -18,9 +18,11 @@ Repository baseline: `00.00.02` (import from predecessor HomeAssistant `00.00.79
 
 - [Private readback plan and offline verifier](recovery/backup/README.md): two exact 2 MiB captures, full map and config sector, bound layout/flags, factory comparison and redacted report. Local synthetic tests pass; no actual device capture. Recovery-ready remains false.
 
+- [Boot/power interfaces](hardware/boot-power-interfaces.md): stock GPIO16 nominal reset timing; GPIO4 updater phase; STM32 PA1 SPI lifecycle, PA4–PA7 AF0, PC14 status pulse, other GPIO mode evidence and STM32 low-power PWR/SLEEPDEEP/WFI path. Physical nets/exact MCU/USB data interface remain unverified; FCC 2024 exhibit metadata only.
+
 ## Open blockers and next milestone
 
-1. Establish verified PCB UART/boot/power-access evidence and obtain explicit owner approval for two separate full-flash reads; preserve device data privately. Determine actual installed bootloader, executing slot, alternate stock app and personalized FS validity. The offline verifier/review policy cannot approve a write.
+1. Preserve enclosure-closed/OTA preference. Establish whether non-invasive USB data access exists, verify PCB UART/boot/power-access evidence and obtain explicit owner approval for any full-flash reads; preserve device data privately. Determine actual installed bootloader, executing slot, alternate stock app and personalized FS validity. The offline verifier/review policy cannot approve a write.
 2. Design a recoverable, separately authorized runtime confirmation/recovery mechanism only after the hardware/stock evidence is established; power-loss and stock FS behavior remain unverified.
 3. Only in an approved recoverable lab trial: confirm SPI electrical timing and live CMD5 version, correlate CMD1 on real presses/acknowledgement.
 4. Verify LED/battery/power commands, wake/cold-start and restore/repeat-update behavior before declaring a functional port.

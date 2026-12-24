@@ -30,7 +30,7 @@ Addresses below are virtual Xtensa addresses. IROM file offset = virtual address
 - 0x4025F5E4: device-specific single-byte routine referring to `stm_esp_comm.c`. Retrieves that exact handle via 0x4025F5F3 → 0x40277680, calls software SPI transaction 0x402776F0 at 0x4025F61B.
 - 0x4025F605: mode 3, zeroed structure selects CS0. 0x4027770C reads CS index; 0x40277722 asserts LOW and 0x40277A5F releases HIGH per byte. 0x40277956/69 shifts MOSI MSB-first.
 - 0x402862B4: higher-level frame; 0x402862F6 / 0x40286308 synchronize with AA/99, then command, length and XOR via the byte function. `ets_delay_us @0x40002ECC` gets 50 µs at 0x40286311/23/49 after synchronization, command/length and checksum. 0x4028634F clocks dummy AA for ACK/NACK, 0x402861D1 clocks reply bytes. Up to five ACK reads (first plus four).
-- Reset log at 0x4028681B → 0x40280CB8 → 0x40286C10 uses GPIO16 as output LOW/HIGH then input. GPIO4 occurs in reset / STM flash preparation. Its exact physical function remains unknown.
+- Reset log at 0x4028681B → 0x40280CB8 → 0x40286C10 uses GPIO16 as output LOW/HIGH then input. Nominal reset timings are 50 ms LOW, 10 µs HIGH, then input; GPIO4 enters input after normal reset, but is asserted before updater reset and cleared after the boot SPI ACK helper. Updater transaction mode field 0 is separate from application mode 3. See [boot/power evidence](../../hardware/boot-power-interfaces.md) and [audit](esp_gpio_control_audit.mjs); physical BOOT0/reset wiring remains unknown.
 
 The [Node transport audit](esp_stm_transport_audit.mjs) checks the source hash, 16 CALL0 edges, L32R literal references and instruction anchors. The [schema](esp_spi_schema_audit.py) and [defaults audit](esp_spi_defaults_audit.py) validate the earlier configuration evidence.
 

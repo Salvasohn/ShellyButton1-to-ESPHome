@@ -75,3 +75,7 @@ python original/reverse-engineering/stm32_protocol.py --cmd 1 --response "04 00 
 Both examples decode data in RAM only; they are not real button events.
 
 Related: [ESP8266 stock transport](esp8266-spi.md), [ESPHome driver architecture](../../esphome/software-architecture/README.md). Protocol framing comparison: [Shelly H&T Gen1 research](https://github.com/oxynatOr/esphome-shelly_ht_gen1/blob/main/docs/stm-protocol.md) (different model-specific payloads).
+
+## Additional GPIO lifecycle evidence
+
+The [boot/power investigation](../../hardware/boot-power-interfaces.md) and its hash-bound STM32 audit establish PA1 communication-lifecycle output, PA4–PA7 AF0, PC14 status-snapshot pulse/release, EXTI input modes individual CMD2 descriptors and the STM32 low-power PWR/SLEEPDEEP/WFI path. These are instruction-level effects, not assignments to physical latch, button, RGB color or charger nets.

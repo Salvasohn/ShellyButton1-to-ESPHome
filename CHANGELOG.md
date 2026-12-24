@@ -1,5 +1,11 @@
 # Changelog
 
+## 00.00.06 — 2026-12-24
+
+- Reconstruct stock GPIO4/16 reset and companion bootloader-entry call chain, timing arguments and distinct updater SPI mode field; compare against ST bootloader documentation without assuming actual BOOT0/reset wiring.
+- Audit embedded STM32 SPI lifecycle, pin modes, status-snapshot pulse, ADC-related output, CMD2 descriptors and Stop-mode-style PWR/SLEEPDEEP/WFI path; do not assign physical latch, switch or LED nets from code alone.
+- Document USB/ROM access constraints, candidate FCC exhibit metadata and non-invasive owner-approved observation path. Two exact-image audits and six synthetic tests passed locally. No hardware connection, readback or runtime changes.
+
 ## 00.00.05 — 2026-12-24
 
 - Specify an owner-approved future read-only ESP8266 acquisition using pinned esptool, two independent complete 2 MiB readbacks and private local storage.
