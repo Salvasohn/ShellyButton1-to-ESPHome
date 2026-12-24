@@ -16,9 +16,11 @@ Repository baseline: `00.00.02` (import from predecessor HomeAssistant `00.00.79
 - Exact factory FS has five active files, 264 active data pages, six active index pages; not a personalized backup. [Inventory](original/reverse-engineering/stock-filesystem-inventory.md).
 - [Review-only trial policy](recovery/trial-policy.md) requires exact slot/layout/flags, physical recovery, alternate app/FS, fresh session-bound WiFi/API/SPI and scoped manual authorization; requires zero user_flags and bounded ROM sizes. Mock tested; no runtime evidence provider or write action.
 
+- [Private readback plan and offline verifier](recovery/backup/README.md): two exact 2 MiB captures, full map and config sector, bound layout/flags, factory comparison and redacted report. Local synthetic tests pass; no actual device capture. Recovery-ready remains false.
+
 ## Open blockers and next milestone
 
-1. Establish actual installed bootloader and executing-slot evidence, alternate stock app and FS validity, physical recovery path and power-latch/GPIO4/reset behavior. The pure review policy cannot approve a write.
+1. Establish verified PCB UART/boot/power-access evidence and obtain explicit owner approval for two separate full-flash reads; preserve device data privately. Determine actual installed bootloader, executing slot, alternate stock app and personalized FS validity. The offline verifier/review policy cannot approve a write.
 2. Design a recoverable, separately authorized runtime confirmation/recovery mechanism only after the hardware/stock evidence is established; power-loss and stock FS behavior remain unverified.
 3. Only in an approved recoverable lab trial: confirm SPI electrical timing and live CMD5 version, correlate CMD1 on real presses/acknowledgement.
 4. Verify LED/battery/power commands, wake/cold-start and restore/repeat-update behavior before declaring a functional port.

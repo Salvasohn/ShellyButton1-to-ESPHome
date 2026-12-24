@@ -1,5 +1,11 @@
 # Changelog
 
+## 00.00.05 — 2026-12-24
+
+- Specify an owner-approved future read-only ESP8266 acquisition using pinned esptool, two independent complete 2 MiB readbacks and private local storage.
+- Add offline full-region verification and default fingerprint redaction, exact RC factory-prefix/FS comparisons and bounded rBoot-layout checks; recovery remains blocked independently of capture matching.
+- Add seven synthetic tests, including CLI and same-file rejection. No hardware access, acquisition or firmware changes.
+
 ## 00.00.04 — 2026-12-24
 
 - Reconstruct stock user_flags producer, migration, commit/revert and exact 80-byte read / 84-byte config-write operations; distinguish app ROM default size from slot capacity.

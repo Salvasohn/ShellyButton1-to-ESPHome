@@ -18,3 +18,9 @@ outputs/
 reports/
 shbtn2-*.json
 .env
+
+# Private raw captures and device-specific verification output.
+private-backup/
+private-backups/
+*.flash
+*.raw
