@@ -51,10 +51,10 @@ For a valid trial in slot 1, previous slot 0, unconfirmed=1, attempts=0, first b
 
 The stock application reads byte 7 at 0x40249975–0x40249989 before the FS upgrade handler (call at 0x402753A1 → 0x402486D0). The handler also checks config offset 76, uses the previous FS slot and includes a previous-filesystem mount failure path. Separate OTA status logic checks byte 9 at 0x402488C4; config setter 0x40248948–0x40248965 writes bytes 7 and 9. Consequently, selecting the previous app does not by itself prove a successful stock boot/FS recovery.
 
-The pinned experimental backend normally confirms boot after 10 s regardless of functional SPI/API health. Its explicit revert logic checks the other image and clears the relevant flags, but relies on a reachable application and safe single-sector flash writes. This is demonstrated by upstream for other models, **not** our SHBTN-2. The current reference's 24 h delay only postpones automatic confirmation.
+The pinned experimental backend normally confirms boot after 10 s regardless of functional SPI/API health. Its explicit revert logic checks the other image and clears the relevant flags, but relies on a reachable application and safe single-sector flash writes. This is demonstrated by upstream for other models, **not** our SHBTN-2. The former reference's 24 h delay only postponed automatic confirmation. Both current rBoot diagnostic builds use a [layout-only adapter](../esphome/reference/components/shbtn2_rboot_layout/) and do not compile the OTA receiver. The [review-only policy](trial-policy.md) rejects unknown physical recovery, app/FS or functional evidence.
 
 ## Reproduce
 
-See [original reverse engineering](../original/reverse-engineering/README.md) for extraction and invocation of [rBoot audit](../original/reverse-engineering/rboot_recovery_audit.mjs). Both exact RC images and six synthetic Node tests were verified in the predecessor project.
+See [original reverse engineering](../original/reverse-engineering/README.md) for extraction and invocation of [rBoot audit](../original/reverse-engineering/rboot_recovery_audit.mjs). Both exact RC images and all six synthetic Node tests were reverified against the restricted, hash-matched original archive on 2026-12-24. No live device was contacted.
 
 See the [recovery plan](README.md) for remaining gates; [upstream pinned rBoot backend](https://github.com/oxynatOr/free-shelly-ota/tree/15a03ed337d068e92f9122466a5b99295e706c3f/experimental/gen1) for its own limitations.

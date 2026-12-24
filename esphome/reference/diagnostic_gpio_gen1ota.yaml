@@ -1,7 +1,7 @@
 # EXPERIMENTAL, NOT-FLASH-READY SHBTN-2 rBoot-compatible GPIO diagnostics.
-# Based on the existing passive GPIO scanner, but with an experimental Gen1 rBoot OTA backend.
+# Based on the existing passive GPIO scanner, but with a build-only SHBTN-2 rBoot layout adapter.
 # No real SHBTN-2 boot/wake/power-latch or rollback test has been done.
-# This is SOURCE CODE, not a confirmed OTA migration for stock Shelly.
+# This is SOURCE CODE, not an OTA receiver or a confirmed migration for stock Shelly.
 # No GPIO is configured as OUTPUT and no pull-up/pull-down is enabled.
 # GPIO6..11 (flash bus) are explicitly excluded. USB power recommended.
 substitutions:
@@ -36,19 +36,14 @@ api:
     key: !secret shelly_button1_api_key
   reboot_timeout: 0s
 
-# Crucial: stock Shelly uses Mongoose OS + rBoot, NOT ESPHome eboot.
-# The standard ESPHome OTA block is intentionally absent.
+# rBoot layout only: no OTA backend, confirmation timer, revert or sector-7 writer.
 external_components:
   - source:
-      type: git
-      url: https://github.com/oxynatOr/free-shelly-ota.git
-      ref: 15a03ed337d068e92f9122466a5b99295e706c3f
-      path: experimental/gen1/components
-    components:
-      - gen1_ota
+      type: local
+      path: components
+    components: [shbtn2_rboot_layout]
 
-gen1_ota:
-  password: !secret shelly_button1_gen1_ota_password
+shbtn2_rboot_layout:
   partitions: SHBTN-2-stock.csv
   exclusive_ap: true
 

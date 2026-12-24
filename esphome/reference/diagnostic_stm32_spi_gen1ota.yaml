@@ -14,22 +14,13 @@ external_components:
   - source:
       type: local
       path: components
-    components: [shbtn2_stm32]
-  - source:
-      type: git
-      url: https://github.com/oxynatOr/free-shelly-ota.git
-      ref: 15a03ed337d068e92f9122466a5b99295e706c3f
-      path: experimental/gen1/components
-    components: [gen1_ota]
+    components: [shbtn2_stm32, shbtn2_rboot_layout]
 
-# Pinned rBoot backend (not ESPHome eboot). This has an authenticated
-# revert operation only while the candidate is reachable. Time-based
-# confirmation is delayed, NOT disabled, and not a recovery guarantee.
-gen1_ota:
-  password: !secret shelly_button1_gen1_ota_password
+# Layout adapter only. No OTA receiver, boot confirmation, revert or
+# application-level rBoot config writer. SDK RF calibration is separate.
+shbtn2_rboot_layout:
   partitions: SHBTN-2-stock.csv
   exclusive_ap: true
-  confirm_after: 24h
 
 shbtn2_stm32:
   id: stm_probe

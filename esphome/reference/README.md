@@ -7,9 +7,9 @@
 | YAML | Purpose |
 | --- | --- |
 | [diagnostic_gpio.yaml](diagnostic_gpio.yaml) | Passive GPIO scan, no outputs from scan code, no deep sleep. Normal ESPHome eboot configuration, not stock OTA. |
-| [diagnostic_gpio_gen1ota.yaml](diagnostic_gpio_gen1ota.yaml) | Passive GPIO diagnostic with experimental pinned rBoot backend (original 10 s time-based confirmation). |
+| [diagnostic_gpio_gen1ota.yaml](diagnostic_gpio_gen1ota.yaml) | Passive GPIO diagnostic with build-only SHBTN-2 rBoot layout; no OTA receiver or confirmation. |
 | [diagnostic_stm32_spi.yaml](diagnostic_stm32_spi.yaml) | Manual restricted SPI probe, no OTA. |
-| [diagnostic_stm32_spi_gen1ota.yaml](diagnostic_stm32_spi_gen1ota.yaml) | Combined rBoot/SPI trial candidate, protected fallback AP, read-only boot config display, 24 h delayed confirmation. |
+| [diagnostic_stm32_spi_gen1ota.yaml](diagnostic_stm32_spi_gen1ota.yaml) | Combined rBoot/SPI diagnostic, protected fallback AP and read-only boot config display; no OTA receiver or confirmation. |
 | [legacy_direct_gpio.yaml](legacy_direct_gpio.yaml) | Historical application concept (synthetic GPIO schema check only); incorrect assumptions must not be used on stock hardware. |
 
 ## Build locally (no upload)
@@ -24,7 +24,7 @@ esphome config diagnostic_stm32_spi_gen1ota.yaml
 esphome --toolchain platformio compile diagnostic_stm32_spi_gen1ota.yaml
 ```
 
-The rBoot configurations reference the pinned [FreeShelly OTA backend](https://github.com/oxynatOr/free-shelly-ota/tree/15a03ed337d068e92f9122466a5b99295e706c3f/experimental/gen1) and the model-specific [partition layout](SHBTN-2-stock.csv). CI converts an image offline with the pinned conversion tool, validates its structure and checks 425,984 bytes maximum. It never uploads or publishes firmware artifacts.
+The rBoot configurations use the [local layout-only adapter](components/shbtn2_rboot_layout/) derived from the pinned [FreeShelly OTA Gen1 linker and wrappers](https://github.com/oxynatOr/free-shelly-ota/tree/15a03ed337d068e92f9122466a5b99295e706c3f/experimental/gen1), with Apache-2.0 license/notice preserved. The adapter rejects other partition layouts and any OTA backend. CI checks the linked wrappers and absence of the receiver, converts an image offline with the pinned conversion tool, validates its structure and checks 425,984 bytes maximum. It never uploads or publishes firmware artifacts.
 
 The predecessor combined rBoot/SPI build was **380,672 bytes** (45,312 bytes below the limit); passive rBoot GPIO image 380,912 bytes. Names and repository paths have since been translated or reorganized; use current CI for new build sizes.
 
@@ -38,7 +38,7 @@ When a later approved lab build explicitly enables the probe, the following acti
 - **Read STM32 Raw Status (CMD1):** only after successful version 8; output five raw hexadecimal bytes. A failure relocks status. Minimum 500 ms between attempts.
 - **Read rBoot Status** (combined build): manually reads 80 bytes from 0x7000, checks flash size, magic, mode, app/FS addresses and sizes; publishes only current/previous/unconfirmed/attempts/update fields. It performs no flash write.
 
-The GPIO bus releases its temporary outputs after each attempt. No automatic polling, no STM reset or flash, no LED control, no deep sleep or Home Assistant press events. The rBoot backend can write flash during its own confirmation or an authenticated update/revert — it is not read-only.
+The GPIO bus releases its temporary outputs after each attempt. No automatic polling, no STM reset or flash, no LED control, no deep sleep or Home Assistant press events. The layout-only adapter has no application-level rBoot flash writer, update/revert receiver or time-based confirmation. The ESP8266 SDK itself may write RF calibration or system data; the reference is not guaranteed entirely flash-write-free. See [trial review policy](../../recovery/trial-policy.md).
 
 The expected version value 8 is statically established by the embedded STM firmware, not measured on the board. CMD1 may change event flags.
 

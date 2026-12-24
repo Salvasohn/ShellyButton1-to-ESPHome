@@ -38,7 +38,7 @@ jobs:
           for src in esphome/reference/tests/*.cpp; do
             name="$(basename "$src" .cpp)"
             g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
-              -Iesphome/reference/components/shbtn2_stm32 "$src" -o "$RUNNER_TEMP/$name"
+              -Iesphome/reference/components/shbtn2_stm32 -Irecovery/host "$src" -o "$RUNNER_TEMP/$name"
             "$RUNNER_TEMP/$name"
           done
 
@@ -76,7 +76,6 @@ jobs:
           wifi_password: "CI_TEST_PASSWORD"
           shelly_button1_api_key: "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
           shelly_button1_ota_password: "ci-only-not-a-real-password"
-          shelly_button1_gen1_ota_password: "CI_RBOOT_ONLY_PASSWORD"
           shelly_button1_fallback_password: "CI_DIAG_ONLY_12345"
           shelly_button1_button_gpio: "GPIO5"
           shelly_button1_led_red_gpio: "GPIO12"
@@ -88,12 +87,56 @@ jobs:
         run: esphome config esphome/reference/legacy_direct_gpio.yaml
       - name: Validate experimental configuration
         run: esphome config esphome/reference/${{ matrix.yaml }}
+      - name: Reject OTA backends and altered rBoot layouts (negative configuration tests)
+        if: matrix.device == 'shelly-button1-gpio-gen1'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          dir=esphome/reference
+          sample="$dir/diagnostic_gpio_gen1ota.yaml"
+          negative="$dir/negative-rboot.yaml"
+          csv="$dir/SHBTN-2-stock.csv"
+          cp "$csv" "$RUNNER_TEMP/SHBTN-2-stock.csv"
+          trap 'cp "$RUNNER_TEMP/SHBTN-2-stock.csv" "$csv"; rm -f "$negative"' EXIT
+          cp "$sample" "$negative"
+          printf '\nota:\n  - platform: esphome\n' >> "$negative"
+          if esphome config "$negative" > "$RUNNER_TEMP/negative-ota.log" 2>&1; then
+            echo "ERROR: OTA config accepted"; exit 1
+          fi
+          grep -q "cannot be combined with any OTA backend" "$RUNNER_TEMP/negative-ota.log"
+          sed 's/0x7000/0x6000/' "$RUNNER_TEMP/SHBTN-2-stock.csv" > "$csv"
+          if esphome config "$sample" > "$RUNNER_TEMP/negative-layout.log" 2>&1; then
+            echo "ERROR: altered layout accepted"; exit 1
+          fi
+          grep -q "layout differs from the verified SHBTN-2 map" "$RUNNER_TEMP/negative-layout.log"
+          echo "PASS: OTA receiver and altered map rejected."
       - name: Compile ordinary diagnostics (no flash)
         if: matrix.rboot == false
         run: esphome compile esphome/reference/${{ matrix.yaml }}
       - name: Compile rBoot diagnostics using PlatformIO (no flash)
         if: matrix.rboot
         run: esphome --toolchain platformio compile esphome/reference/${{ matrix.yaml }}
+      - name: Inspect rBoot ELF and exclude OTA/confirmation receiver
+        if: matrix.rboot
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          device="${{ matrix.device }}"
+          build="esphome/reference/.esphome/build/$device"
+          test -f "$build/src/esphome/components/shbtn2_rboot_layout/shbtn2_rboot_layout.cpp"
+          test ! -d "$build/src/esphome/components/gen1_ota"
+          test ! -d "$build/src/esphome/components/ota"
+          elf="$build/.pioenvs/$device/firmware.elf"
+          test -s "$elf"
+          nm_bin="$(find "$HOME/.platformio/packages" -name xtensa-lx106-elf-nm -print -quit)"
+          test -x "$nm_bin"
+          "$nm_bin" -C "$elf" > "$RUNNER_TEMP/rboot-symbols.txt"
+          grep -q '__wrap_Cache_Read_Enable' "$RUNNER_TEMP/rboot-symbols.txt"
+          grep -q '__wrap_user_rf_cal_sector_set' "$RUNNER_TEMP/rboot-symbols.txt"
+          if grep -Eq 'Gen1OTAComponent|gen1_ota::|confirm_boot|ota_backend' "$RUNNER_TEMP/rboot-symbols.txt"; then
+            echo "ERROR: unexpected runtime OTA or confirmation symbol"; exit 1
+          fi
+          echo "PASS: rBoot layout wrappers linked; no application OTA/confirmation receiver found."
       - name: Obtain exact upstream conversion tool
         if: matrix.rboot
         shell: bash

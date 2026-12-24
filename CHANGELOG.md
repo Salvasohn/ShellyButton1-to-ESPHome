@@ -1,5 +1,12 @@
 # Changelog
 
+## 00.00.03 — 2026-12-24
+
+- Reproduce the exact stock rBoot audit against hash-matched original images (six Node tests).
+- Replace both diagnostic rBoot receiver configurations with a fixed, layout-only adapter, preserving upstream Apache-2.0 attribution and mandatory RF/cache wrappers; remove the unconditional confirmation timer and OTA/revert receiver.
+- Add a pure fail-closed trial review policy and strict mock tests (both slot directions, fresh session-bound evidence, prior app/FS, health and owner authorization); no runtime confirmation or write.
+- Add CI rejection tests for wrong layout/OTA and inspect the linked images for wrappers and absence of receiver symbols. Physical recovery remains unverified.
+
 All version numbers in this repository follow `XX.XX.XX`; source-project version ranges below are historical provenance, not tags in this repository.
 
 ## 00.00.02 — 2026-12-24

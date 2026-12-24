@@ -14,7 +14,8 @@ flowchart TB
     IO --> A[ArduinoGpioOps - ESP8266]
     IO -. host testing .-> MOCK[Mock GPIO]
     A <--> STM[STM32 companion]
-    OTA[Separate pinned gen1_ota backend] -. rBoot flash lifecycle .-> E[ESP8266 flash]
+    L[Build-only rBoot layout adapter] -. Link / RF and cache wrappers .-> E[ESP8266 flash]
+    RBOOT[Pure trial review policy - host tests] -. no runtime writer .-> Review[Blocked or eligible for review]
 ```
 
 ## Component boundaries
@@ -46,4 +47,4 @@ Calls closer than 500 ms are blocked. The status field is raw, not a Home Assist
 
 ## Future architecture
 
-The final application should add an explicit hardware-abstraction layer for verified button events, LED commands, battery/charging and power state. It must handle event acknowledgement and first wake press reliably. The recovery controller remains an independent concern; neither an API connection alone nor a successful compile is a health check.
+The final application should add an explicit hardware-abstraction layer for verified button events, LED commands, battery/charging and power state. It must handle event acknowledgement and first wake press reliably. The [review-only recovery policy](../../recovery/trial-policy.md) remains independent of the runtime driver and does not invoke a writer. Neither an API connection alone nor a successful compile is a health check.

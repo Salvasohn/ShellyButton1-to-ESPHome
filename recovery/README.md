@@ -17,9 +17,9 @@ The stock firmware ZIP alone is not a device backup. It does not contain current
 
 ## Reference candidate
 
-The [combined reference build](../esphome/reference/diagnostic_stm32_spi_gen1ota.yaml) contains a protected fallback AP, read-only slot/status diagnostic and a 24-hour time-based confirmation delay (not a permanent health gate). Do not rely on that delay to recover a hanging or inaccessible application. The original bootloader is not intentionally replaced.
+The [combined reference build](../esphome/reference/diagnostic_stm32_spi_gen1ota.yaml) contains a protected fallback AP, a read-only slot/status diagnostic and the local layout-only adapter. Neither rBoot reference build includes the upstream confirmation timer, OTA receiver, revert operation or application-level config writer. SDK RF calibration remains a separate possible write; real recovery is not proven. The original bootloader is not intentionally replaced.
 
-The pinned upstream source implements a password-authenticated `revert`; use and validate it only in a controlled, explicitly approved trial with a known recovery path. No operational upload/revert script or prebuilt flashable ZIP is distributed by this project.
+The pinned upstream source implements a password-authenticated `revert`, but it is intentionally absent from the current reference builds; a reachable wireless recovery path must be designed and verified separately. No operational upload/revert script or prebuilt flashable ZIP is distributed by this project.
 
 ## Restoration acceptance criteria
 
@@ -29,4 +29,4 @@ The pinned upstream source implements a password-authenticated `revert`; use and
 4. Verify restoration from each relevant starting slot; verify filesystem, network configuration, button input and STM32 version after return.
 5. Exercise failed trial, power-loss and repeated-update scenarios on a recoverable lab unit before calling the procedure reliable.
 
-Never flash or erase a boot/config sector based solely on a manifest or a successful CI build. The next step is a health-gated trial with an explicitly designed recovery path and host tests. See [porting plan](../esphome/porting/README.md).
+Never flash or erase a boot/config sector based solely on a manifest or a successful CI build. The [review-only policy](trial-policy.md) and host tests now block missing boot/slot, recovery, functional health and authorization evidence. The policy cannot write or confirm. The next step is establishing the actual slot/bootloader and physical/stock-filesystem recovery route before considering any controlled trial. See [porting plan](../esphome/porting/README.md).

@@ -11,12 +11,13 @@ Repository baseline: `00.00.02` (import from predecessor HomeAssistant `00.00.79
 - [ESPHome reference](esphome/reference/README.md): strict host-tested pure protocol/client/byte/GPIO layers, fixed pin set, 5 µs experimental half-period, default disabled SPI, CMD5 gate for CMD1, 500 ms interval; no LED/reset/sleep or HA events.
 - Original rBoot config 0x7000, dual app/FS slots. One unconfirmed trial then previous slot; byte 7 remains set and stock checks it. [Evidence](recovery/rboot-analysis.md).
 - Predecessor build: 380,672 B combined rBoot-SPI image versus 425,984 B limit; passive rBoot 380,912 B. Migrated English-label builds measured 380,672 B (STM32 SPI) and 380,880 B (passive GPIO); check current CI for subsequent sizes.
-- Combined build has protected AP, manual read-only boot config display, delayed 24 h auto-confirmation; not a verified recovery solution.
+- Both rBoot diagnostic builds now use the fixed [layout-only adapter](esphome/reference/components/shbtn2_rboot_layout/); no automatic confirmation, OTA/revert receiver or application-level config writer. SDK RF/system writes remain possible.
+- [Review-only trial policy](recovery/trial-policy.md) requires exact slot/layout/flags, physical recovery, alternate app/FS, fresh session-bound WiFi/API/SPI and scoped manual authorization. Mock tested; no runtime evidence provider or write action.
 
 ## Open blockers and next milestone
 
-1. Design explicit, health-dependent and fail-closed boot confirmation / recovery controller; mock failure paths and build offline. Current timer must not be regarded as a safety gate.
-2. Establish actual installed bootloader/slot, alternate stock app and FS validity, device recovery path, power-latch and GPIO4/reset behavior.
+1. Establish actual installed bootloader and executing-slot evidence, alternate stock app and FS validity, physical recovery path and power-latch/GPIO4/reset behavior. The pure review policy cannot approve a write.
+2. Design a recoverable, separately authorized runtime confirmation/recovery mechanism only after the hardware/stock evidence is established; power-loss and stock FS behavior remain unverified.
 3. Only in an approved recoverable lab trial: confirm SPI electrical timing and live CMD5 version, correlate CMD1 on real presses/acknowledgement.
 4. Verify LED/battery/power commands, wake/cold-start and restore/repeat-update behavior before declaring a functional port.
 

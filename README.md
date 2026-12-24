@@ -21,7 +21,8 @@ Independent open-source research and engineering project for the **Shelly Button
 - SHA-256-bound analysis of stock ESP8266 and embedded STM32 firmware, without publishing manufacturer images.
 - Reconstructed software SPI transport: GPIO12/13/14/15, mode 3, MSB first, active-low chip select per byte.
 - C++ protocol core, restricted CMD5/CMD1 client, and a manually armed GPIO SPI adapter.
-- Separate ESPHome rBoot-compatible build candidate with protected fallback WiFi and read-only boot configuration display.
+- Separate rBoot-layout-only diagnostics with protected fallback WiFi and read-only boot configuration display; no OTA receiver or automatic confirmation.
+- Host-tested fail-closed recovery review policy, with no confirmation or flash action.
 - Offline tests and CI builds; **no actual SHBTN-2 flash or electrical measurement yet**.
 
 ## Start with research, not installation
