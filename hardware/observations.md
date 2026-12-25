@@ -9,11 +9,13 @@ Owner-performed, closed enclosure, stock firmware 1.14.1-rc1, read-only `/status
 | Next press, about 1 minute later | `uptime` 3 s, `button`, `S`, count 10 | fresh ESP boot |
 | Next press, about 1 minute later | `uptime` 2 s, `button`, `S`, count 11 | fresh ESP boot |
 
-## USB removal (unexplained)
+## USB removal
 
-In a separate run with USB connected for less than 3 minutes, the device stayed reachable for about 63 s after unplugging. `uptime` at unplugging was not recorded.
+**After long USB operation:** polled once per second, the device answered until `uptime` 389 s with `act_reasons` `ext_power`, and was unreachable from the next request after unplugging, without any further reply. This matches the static prediction: USB keeps the device on well past the default deadline, and once external power is gone an expired deadline or the stock shutdown request ends the awake phase at once. PB6 therefore does not stay high for long in this case. The `charger` value was not captured.
 
-Static analysis does not explain this yet: stock runs a 1 s timer from boot that requests shutdown from tick 51 once external power is gone (boot reasons `poweron` and PB3 wait until 165 s uptime), and an expired STM32 deadline stops the link as soon as PB6 is low. Candidates, none verified: PB6 stays high for a while, PB6 bounce restarts the link, or a `poweron`-type boot reached 165 s. To discriminate, poll `/status` every second across an unplug after more than 5 minutes on USB and record `charger`, `uptime`, `act_reasons` and the last reply.
+**After short USB operation (partly unexplained):** in a separate run with USB connected for less than 3 minutes, the device stayed reachable for about 63 s after unplugging. `uptime` at unplugging was not recorded.
+
+Stock runs a 1 s timer from boot that requests shutdown from tick 51 once external power is gone (boot reasons `poweron` and PB3 wait until 165 s uptime), and an expired STM32 deadline stops the link as soon as PB6 is low. A boot that blocked sleep until 165 s, or PB6 bounce restarting the link, would fit; `uptime` was not recorded, so neither is verified.
 
 An earlier observation on USB power reported an `uptime` of 585 s.
 

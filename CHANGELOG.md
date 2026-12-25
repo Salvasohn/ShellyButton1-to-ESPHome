@@ -1,5 +1,9 @@
 # Changelog
 
+## 00.00.14 — 2026-12-25
+
+- Record the owner-performed one-second polling run: immediate loss of the stock device on USB removal after long operation, matching the static prediction. No runtime change.
+
 ## 00.00.13 — 2026-12-25
 
 - Record an unexplained 63 s delay after USB removal; audit the stock 1 s shutdown timer, sleep conditions and STM32 deadline reload. No device access by the assistant.

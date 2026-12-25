@@ -1,6 +1,6 @@
 # Fail-closed rBoot trial policy (review only)
 
-> Open risk (static analysis, unverified): the STM32 may cut ESP8266 power a few minutes after start unless CMD4 is sent or USB power is detected. Any trial or OTA must first establish a stable supply; see [outputs at teardown](../original/reverse-engineering/stm32-application-semantics.md).
+> Open risk (static analysis, unverified): the STM32 may cut ESP8266 power a few minutes after start unless CMD4 is sent or USB power is detected. On stock firmware, USB kept the device reachable for over six minutes and unplugging ended it at once ([observations](../hardware/observations.md#usb-removal)). Keep USB connected throughout; that this also holds for other firmware is assumed. Any trial or OTA must first establish a stable supply; see [outputs at teardown](../original/reverse-engineering/stm32-application-semantics.md).
 
 ## Evidence and decision
 

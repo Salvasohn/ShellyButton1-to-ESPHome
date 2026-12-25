@@ -240,7 +240,7 @@ A warm STM32 reset restores old reasons while CMD3 thresholds are zero, so reaso
 
 ## Shutdown after external power is lost
 
-The STM32 deadline is reloaded only by CMD4 and by a link start from inactive (0x468, called at 0x56E and 0x60E). The PB6 interrupt is rising-edge only; a low level is found by polling, and an expired deadline then stops the link in the same pass. The stock ESP runs a 1 s timer from boot (0x40258D8F, 0x402807C0) and from tick 51 requests shutdown (CMD2, CMD7, CMD9, CMD4(0)) once sleep is allowed (0x4025BEA4). External power blocks sleep; boot reasons 0x20 and 0x80 block it until 165 s uptime. No 60 s unplug timer was found. An [observed 63 s delay](../../hardware/observations.md#usb-removal-unexplained) is not explained by these paths.
+The STM32 deadline is reloaded only by CMD4 and by a link start from inactive (0x468, called at 0x56E and 0x60E). The PB6 interrupt is rising-edge only; a low level is found by polling, and an expired deadline then stops the link in the same pass. The stock ESP runs a 1 s timer from boot (0x40258D8F, 0x402807C0) and from tick 51 requests shutdown (CMD2, CMD7, CMD9, CMD4(0)) once sleep is allowed (0x4025BEA4). External power blocks sleep; boot reasons 0x20 and 0x80 block it until 165 s uptime. No 60 s unplug timer was found. [Observed](../../hardware/observations.md#usb-removal): immediate loss after long USB operation, as predicted; a 63 s delay after short USB operation is only partly explained.
 
 ## Open questions
 
