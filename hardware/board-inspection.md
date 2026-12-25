@@ -1,6 +1,6 @@
 # Board inspection (photos of an opened unit)
 
-Owner-opened SHBTN-2, 2026-12-25. Silkscreen `WifiButton_v0.2.0`, `B4223`. Visual identification from two photos only; **no electrical measurement has been made**, so no net or pinout below is verified.
+Owner-opened SHBTN-2, 2026-12-25. Silkscreen `WifiButton_v0.2.0`, `B4223`. Part identification is visual, from the owner's photos ([component side](photos/shbtn2-pcb-component-side.jpg), [USB side](photos/shbtn2-pcb-usb-side.jpg), metadata removed). Only the header measurements below are electrical.
 
 | Item | Observed | Meaning |
 | --- | --- | --- |
@@ -18,3 +18,17 @@ Owner-opened SHBTN-2, 2026-12-25. Silkscreen `WifiButton_v0.2.0`, `B4223`. Visua
 
 - A UART header would allow a full flash readback and restore, independent of OTA. It has to be identified by measurement first.
 - The enclosure can be opened without apparent damage (owner report).
+
+## Header measurements (owner, multimeter)
+
+Pads are numbered 1–6 from the left on the component-side photo. Resistances with battery and USB disconnected; voltages with the battery connected and the device awake. Unlisted pairs were not reported.
+
+| Pad | Measured | Reading |
+| --- | --- | --- |
+| 6 | continuity to GND | **GND** |
+| 3 | supply rail; 7.8 kΩ to GND | **3.3 V** |
+| 4 | 10 kΩ to VCC, 3.3 V; 68 kΩ to pad 6 | pulled-up signal (GPIO0, reset/enable or GPIO2 candidate) |
+| 5 | 10 kΩ to VCC, 3.3 V | pulled-up signal (same candidates) |
+| 1, 2 | 3.3 V; no resistance reported | UART TX/RX candidates |
+
+Pads 4–5 read 20 kΩ and 3–4, 3–5 read 9 kΩ, consistent with two separate pull-ups of about 10 kΩ.

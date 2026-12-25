@@ -1,5 +1,9 @@
 # Changelog
 
+## 00.00.17 — 2026-12-25
+
+- Add the owner's board photos (metadata removed) and record multimeter measurements of the 6-pad header. No device access by the assistant.
+
 ## 00.00.16 — 2026-12-25
 
 - Record the photo-based board inspection of an opened unit (MCU STM32L031G6, candidate programming header, second button). No electrical measurement, no device access by the assistant.
