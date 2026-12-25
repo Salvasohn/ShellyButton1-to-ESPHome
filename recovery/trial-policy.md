@@ -1,5 +1,7 @@
 # Fail-closed rBoot trial policy (review only)
 
+> Open risk (static analysis, unverified): the STM32 may cut ESP8266 power a few minutes after start unless CMD4 is sent or USB power is detected. Any trial or OTA must first establish a stable supply; see [outputs at teardown](../original/reverse-engineering/stm32-application-semantics.md).
+
 ## Evidence and decision
 
 The exact stock loader's normal valid-slot path permits one unconfirmed boot, then selects the previous slot while leaving byte 7 set. See [rBoot analysis](rboot-analysis.md). The stock app may also inspect the previous FS and upgrade flags. No software-only proof of restoration follows from slot selection.

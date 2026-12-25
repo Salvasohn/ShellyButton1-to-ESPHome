@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { audit, alignedWords, applyGate, bootGate, directCallers, pollGate,
+import { audit, alignedWords, applyGate, bootGate, directCallers, feedParser, pollGate, xorChecksum,
   ESP_CALLERS, ESP_REARM_ANCHORS, STM_REARM_ANCHORS } from '../stm32_rearm_audit.mjs';
 
 const configured = () => applyGate(bootGate(), 'cmd3', {windowMs: 500, longMs: 800});
@@ -73,4 +73,49 @@ test('double and longer sequences, and invalid model inputs', () => {
   assert.throws(() => pollGate(bootGate(), {low: true, tick: 0}), /nonzero/);
   assert.throws(() => applyGate(bootGate(), 'cmd3', {windowMs: 65536, longMs: 1}), /uint16/);
   assert.throws(() => applyGate(bootGate(), 'unknown'), /Unknown/);
+});
+
+const frame = (cmd, payload, length = payload.length) => {
+  const body = [cmd, length, ...payload];
+  return [0xaa, 0x99, ...body, xorChecksum(body)];
+};
+const last = bytes => feedParser(bytes).replies.at(-1);
+
+test('valid write frames are acknowledged; only CMD4 has a response', () => {
+  for (const bytes of [frame(2, [0, 6, 2, 2]), frame(3, [0, 0, 1, 244, 3, 32]), frame(8, [])]) {
+    const result = feedParser(bytes);
+    assert.deepEqual([result.replies.at(-1), result.state, result.requests.length], [0x79, 'idle', 1]);
+  }
+  const echo = feedParser([...frame(4, [1, 0x68]), 0xaa, 0xaa, 0xaa]);
+  assert.deepEqual([echo.replies.slice(-4), echo.state], [[0x79, 1, 0x68, 0x96], 'idle']);
+});
+
+test('bad checksum, mode, command and oversized length are rejected', () => {
+  const bad = frame(8, []);
+  bad[bad.length - 1] ^= 1;
+  assert.equal(last(bad), 0x1f);
+  assert.equal(last(frame(2, [0, 7, 0, 0])), 0x1f);
+  assert.equal(last(frame(0, [])), 0x1f);
+  assert.equal(last(frame(10, [])), 0x1f);
+  assert.equal(last([0x99, 8, 22]), 0x1f);
+  assert.throws(() => feedParser([0x99, 8, 0xfe]), /overrun/);
+  assert.throws(() => feedParser(frame(1, [])), /not modelled/);
+  assert.throws(() => feedParser([256]), /bytes/);
+});
+
+test('a wrong length with a matching checksum is accepted with wrong contents', () => {
+  assert.deepEqual(feedParser(frame(4, [])).requests, [{cmd: 4, value: xorChecksum([4, 0]) << 8}]);
+  const short = feedParser(frame(2, [0, 0, 0]));
+  assert.equal(short.requests[0].control, xorChecksum([2, 3, 0, 0, 0]));
+  assert.equal(last(frame(8, [1, 2, 3])), 0x79);
+});
+
+test('a partial frame waits without a timeout and recovers within 24 filler bytes', () => {
+  const full = frame(3, [0, 0, 1, 244, 3, 32]);
+  for (let cut = 2; cut < full.length; cut++) {
+    assert.equal(feedParser(full.slice(0, cut)).state, 'receive');
+    const recovered = feedParser([...full.slice(0, cut), ...Array(24).fill(0xaa), ...frame(8, [])]);
+    assert.deepEqual([recovered.state, recovered.requests.at(-1)], ['idle', {cmd: 8}]);
+  }
+  assert.equal(feedParser([0x99, 3, 21, ...Array(21).fill(0xaa)]).state, 'receive');
 });

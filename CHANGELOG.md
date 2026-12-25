@@ -1,5 +1,10 @@
 # Changelog
 
+## 00.00.10 — 2026-12-25
+
+- Add a pure, default-disabled CMD2/3/4/8 command writer with host tests; not connected to the ESPHome component.
+- Audit wire format, parser limits and output states at teardown/sleep (rearm audit now 63 STM and 35 ESP ranges); record the unverified power-loss risk for OTA and recovery. No device access.
+
 ## 00.00.09 — 2026-12-25
 
 - Audit the PC15 input gate, CMD8/CMD9 and the stock startup/event/shutdown command sequence (34 STM and 30 ESP ranges, 8 tests).

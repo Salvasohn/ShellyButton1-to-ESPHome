@@ -17,7 +17,7 @@ Offsets starting `0x402` are ESP linked addresses; other code addresses are STM3
 | CMD2 patterns, CMD3 timing | [stm32_patterns_audit.mjs](stm32_patterns_audit.mjs) | 18 | 3 |
 | CMD4 keep-awake, CMD6 | [stm32_power_cmd_audit.mjs](stm32_power_cmd_audit.mjs) | 14 STM + 8 ESP | 4 |
 | Stock event consumer | [esp_event_consumer_audit.mjs](esp_event_consumer_audit.mjs) | 9 | 3 |
-| PC15 gate, CMD8/CMD9, stock sequence | [stm32_rearm_audit.mjs](stm32_rearm_audit.mjs) | 34 STM + 30 ESP, 8 caller sets | 8 |
+| PC15 gate, CMD8/CMD9, stock sequence | [stm32_rearm_audit.mjs](stm32_rearm_audit.mjs) | 63 STM + 35 ESP, 8 caller sets | 12 |
 | Event lifecycle model | [stm32_event_lifecycle_model.mjs](stm32_event_lifecycle_model.mjs) | 33 + 6 RAM literals | 16 |
 
 An audit verifies that hash-bound instruction ranges are unchanged and that pure models behave as written. It does **not** prove that the interpretation of those instructions is correct. Ranges are not necessarily distinct between audits.
@@ -186,6 +186,26 @@ The stock ESP requires an exact echo and logs `keep awake for %d seconds`, so se
 ## CMD6
 
 The handler (0x1368–0x1374) sets mailbox flag 0x40 and ACKs without payload. The mailbox consumer (0x484) does not test that flag, and its only direct caller discards the return value. No action is established. The stock ESP sends CMD6 after processing CMD1 successfully; this is not evidence that it clears flags or starts sleep, and the ESPHome reference does not send it.
+
+## Wire format and parser limits
+
+- Request: `99 cmd len payload chk`; a leading `AA` is ignored. `chk` is the inverted XOR of command, length and payload (0x126C). Replies are ACK `79` or NACK `1F`; CMD4 appends `hi lo chk` echoing the request.
+- The handlers do **not** check payload lengths, so a wrong length with a valid checksum is ACKed. A host must hard-code 4, 6, 2 and 0 bytes for CMD2, CMD3, CMD4 and CMD8.
+- Lengths above 21 are rejected (0x1496), except that 0xFD and 0xFE wrap and overrun the receive buffer. Never send them.
+- Only the CMD2 pattern modes are range-checked. A bad checksum is NACKed and queues nothing.
+- A partial frame has no timeout. Stock sends 24 `AA` bytes to resynchronize (0x402863D3); a frame lacking only its checksum could still be accepted.
+
+## Outputs at teardown and sleep
+
+| Output | Link start | Teardown | Sleep entry |
+| --- | --- | --- | --- |
+| PA1 | high | low (0x88E) | stays low |
+| PA2, PA15, PB0 | low | unchanged | high |
+| PC14 | pulses on cache rebuild | no change | analog |
+
+PC15 low, PB3 low, PB6 high or the periodic timer restart the link and raise PA1. PB6 high blocks the timeout teardown; the stock ESP reports that bit as USB power. The stock application does not renew CMD4 in normal operation and sends 360 only from its update callback.
+
+**Assumption, not verified:** PA1 enables the ESP8266 supply, so CMD4 expiry or CMD4(0) cuts power to a running ESP. The tick is consistent with LSI/128 (about 289 Hz at 37 kHz); with LSI tolerance, the default 180 is very roughly two to four minutes. On battery, firmware that sends no CMD4 (crashed, in a bootloader, or in a long OTA) could therefore lose power during a flash write. Only measurements can decide this.
 
 ## Open questions
 

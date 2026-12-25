@@ -47,6 +47,36 @@ export const STM_REARM_ANCHORS = [
   ['cmd9-queue',0x13ea,0x13f8,'00bac2c08f02220ef70f5b9557f92c0759eca7cb98f5ad58ac1d9bd725a7458e'],
   ['dispatch-table',0x4704,0x472c,'4a8aa6fff13a5a9126bf25549cc18204b31e81c37fe7efe91c3bf046f0fbff63'],
   ['reset-status-bit',0xa76,0xa8a,'0cee8dd523791a9668858361c9f1daf0b6a10c14afd7c46ed926c30d9e5811b0'],
+  // Wire parser, outputs and wake.
+  ['parser-idle-sync',0x1428,0x1470,'debd5fbda2fd33da7ebea0378e424e1e4fc9e9e2d6d770f27050c6a9cb26abed'],
+  ['parser-length-bound',0x1470,0x14a4,'bd75ece82fcc81c520460a44462498a4d104be3c575a017e830f04add7f917fd'],
+  ['parser-checksum',0x14a4,0x14dc,'c308f9c487e1c9e1fbbd8fa5f4d384542047c7260aabb8a56f6cb3aaeab62795'],
+  ['parser-dispatch-result',0x14dc,0x152e,'c987192c7ff47d3054eac45757194ae284e871e53f2280af989fddb8f9982649'],
+  ['parser-response-drain',0x152e,0x1550,'c46abc44a4e2a0a677b2507d927ee3d7c95b03f8112552d20649e744929d2f23'],
+  ['parser-reset-on-start',0x16bc,0x16c2,'9ce7afeb56dda4c9b822e2e6e222ecaefb278ace55ff4761ed33f591b7d1c2f3'],
+  ['spi-interrupt',0x184c,0x18bc,'a196be18f1d9a2985993ea54f877197659978eef4e0f1fc64700f9856c497183'],
+  ['checksum-helper',0x126c,0x1296,'7e76284593a7831fb89de4bf975bfafc2719e3075de77d00e8832d0a1dbfeb30'],
+  ['cmd2-bounds-and-queue',0x12c8,0x12f8,'85755d4b7861c0ff44d4dfbe95f39fd44880dbf32b6539bfd2b141517a1d9d80'],
+  ['cmd4-queue-and-echo',0x1324,0x134e,'411c21bff4f0c520487e3dd5f4e4d8b6fdf32b80c89be01e7217b1fb4ed7f3cf'],
+  ['handler-reject-returns',0x13f8,0x1416,'fbdc0227a82fa235c7fe58ef17c38b1327e707c2e4f7e75740b24f40b2a4bdff'],
+  ['gpio-initial-levels',0xc96,0xcba,'bcb780f3127e91be88ba2735c2516fb2103926c98500b0e447a3ce9422fae514'],
+  ['gpio-output-modes',0xce8,0xd0a,'787ca72402064e389d938cb9cd5674c8e03fdd97140a13632d98a1ca092188c7'],
+  ['boot-idle-levels',0xa56,0xa76,'063a3b1ec0fb8850116bf8e33bf63b9d05befa8ec7b009d6d300084c5f8553e8'],
+  ['start-low-side-levels',0x57c,0x5ae,'839481cb029da21a868e2452dd01d1a8b8c13076d899ee9ea82e39c6684bf3af'],
+  ['start-enable-high',0x5e8,0x5f8,'82c55e8c9475c4f7987040b286a61641a9c2af6a1454927de29ba4433fd3ec4d'],
+  ['start-default-deadline',0x606,0x614,'5e1fbb0cb8e8d409a47b3b7cbc87bc765bfca189aa613bbc58a9ac7ba1152437'],
+  ['stop-enable-low',0x886,0x8b0,'c5696b8d6aece67ab5c1a45fb148e9fcd0cc79e780ff2071073d3fed796b68ed'],
+  ['sleep-idle-levels',0x938,0x96a,'8af4072f9fa772c04285b6d4ef950cf2412b1ca2996ce64f1c8453d9319397d3'],
+  ['sleep-analog-pins',0xdac,0xde4,'9f3a4492ac03b297dac5094f629b6ff869bbcc6e2c9eb3a91653996fa5ea78da'],
+  ['wake-restores-pins',0xde8,0xe50,'7e60deeda78e7ff2559b6f468dfc2954657e7db516ade149329a995a95f8867e'],
+  ['deadline-setter',0x468,0x480,'8cf7fe5e74a62f999acb3373fb884901890173933bba4d09c1da5c3caf9f2dc8'],
+  ['timebase-prescaler',0x10e4,0x1114,'7baf98c2ad27029d31876fb7b146235506d5ce596ceead3f814bc4701f776895'],
+  ['timebase-clock-select',0x912,0x92a,'172a048d0409632946cfd1fc044b89e1ffd206870711bae3fa2d9b173365e72f'],
+  ['wake-by-pc15',0x658,0x662,'c92934677024fc3e8019049e370ec30da5722104a28632c7affd5ab625649a02'],
+  ['wake-by-pc15-start',0x68a,0x692,'4e3ac0b824a895821bd95e9d806b853c9ff5efa1c0a9a0e36a1859c72978773a'],
+  ['wake-by-pb3',0x796,0x7c2,'d139d9aae97d7f0d53c79d1e8125707533b646ea7f107e1eeed94058ec26f4cf'],
+  ['wake-by-period',0xba2,0xbce,'2dbd16f9e3f99ce05f4ec279fd48c1075e4b4d902ab3e524f3746f66464d1933'],
+  ['wake-by-pb6',0xbd2,0xc1e,'fc9d4f9693ffba65d67c34271640fff8a12d724553751acfb66387ad6a0b054e'],
 ];
 
 // Half-open linked IROM addresses.
@@ -81,6 +111,11 @@ export const ESP_REARM_ANCHORS = [
   ['update-keep-awake-first',0x4025779e,0x402577b9,'06c0bb916327e16e30cbb04e70618b432f58e4ecb915e2b0b7c95a047a8898f0'],
   ['update-keep-awake-renewal',0x402577f4,0x4025782b,'5229c57fa51f4422e37eea76469da7ac12b2c61269b2e3b659614d797f3bc38a'],
   ['data-ready-callback',0x40254ed0,0x40254ee4,'98de6323203b57f3a9d15d1b8d4256a6d5892f34c153dda24095a8c64f580380'],
+  ['framing-resync',0x402863d3,0x402863ed,'438d5a5b43862dc2277cdc8a9bceea8f67eefee8a111568c26f1949573cd873b'],
+  ['stm-reset-pulse',0x40286c10,0x40286c4d,'cd683266aa1259eb3670e27e62edd226a5ceec0081f8dfbc752ddfcda1f55864'],
+  ['stm-updater-entry',0x40280cf0,0x40280d56,'ef25b6e84ebe8b1c556797f0a13987213ccf146ebedbc067221cad9443308046'],
+  ['setup-mode-expiry',0x4025bef1,0x4025bf1a,'a74b92befd4c82039fc8540db42e82ba69292de30934faf21aa914eb5da4b923'],
+  ['shutdown-final-return',0x4025b430,0x4025b46d,'c06e4fe93b0e98470b5bb9f75bb4e6c175f74f5af70d09b44967c0f045c53d57'],
 ];
 
 // Complete direct CALL0 sites per target; any extra or missing site fails.
@@ -173,6 +208,13 @@ export function audit(stm, esp) {
       cmd3: ['app init after the first poll', 'after STM32 reflash', 'settings signal bit 2', 'connection-failure shutdown'],
       cmd3AfterCommsErrorReset: 'no direct call found',
     },
+    wire: {frame: '99 cmd len payload checksum; the preceding AA is ignored', maxPayload: 21, checksum: 'inverted XOR of cmd, len, payload',
+      handlersCheckLength: false, interByteTimeout: false, recovery: 'at most 24 filler bytes, or link start',
+      unsafeLengths: '0xFD/0xFE wrap the bound and overrun the receive buffer'},
+    outputs: {PA1: 'high at boot and link start, low at teardown', lowWhileActive: ['PA2', 'PA15', 'PB0'],
+      highInSleep: ['PA2', 'PA15', 'PB0'], espSupplyControlVerified: false},
+    keepAwake: {defaultValue: 180, ticksPerUnit: 272, clock: 'LSI/128', stockRenewsInNormalOperation: false,
+      stockRenewsDuringUpdate: '360 when more than 240 s since the last request', readback: false},
     limitations: ['static review; no live timing or physical button mapping',
       'direct calls and aligned pointers only; computed indirect calls are not excluded'],
     deviceAccessed: false,
@@ -217,6 +259,60 @@ export function pollGate(state, {low, tick}) {
   if (next.releasedAt !== 0 && nominal(tick - next.releasedAt) > next.windowMs && next.count > 0)
     return finalize(next.count === 1 ? 4 : next.count === 2 ? 8 : 16);
   return next;
+}
+
+// Pure review model of the STM32 receive parser for CMD2, CMD3, CMD4 and CMD8 only.
+export const xorChecksum = bytes => bytes.reduce((sum, byte) => sum ^ byte, 0xff);
+
+function handle(frame) {
+  const word = at => frame[at] << 8 | frame[at + 1];
+  switch (frame[0]) {
+    case 2: return frame.slice(2, 5).some(mode => mode > 6) ? null :
+      {request: {cmd: 2, modes: frame.slice(2, 5), control: frame[5]}, response: []};
+    case 3: return {request: {cmd: 3, period: word(2), windowMs: word(4), longMs: word(6)}, response: []};
+    case 4: return {request: {cmd: 4, value: word(2)}, response: [frame[2], frame[3], xorChecksum([frame[2], frame[3]])]};
+    case 8: return {request: {cmd: 8}, response: []};
+    default:
+      if (frame[0] === 0 || frame[0] > 9) return null;
+      throw new RangeError('Command not modelled');
+  }
+}
+
+// replies are logical parser outputs; the SPI register adds an unmodelled byte delay.
+export function feedParser(bytes) {
+  let state = 'idle', frame = [], index = 0, total = 2, response = [];
+  const replies = [], requests = [];
+  const finish = reply => { state = 'idle'; return reply; };
+  const accept = byte => {
+    if (state === 'idle') {
+      if (byte === 0x99) { state = 'receive'; frame = Array(24).fill(0); index = 0; total = 2; }
+      return 0xaa;
+    }
+    if (state === 'respond') {
+      const reply = response.shift();
+      if (!response.length) state = 'idle';
+      return reply;
+    }
+    frame[index++] = byte;
+    if (index === 2) {
+      total = (byte + 3) & 0xff;
+      if (total > 24) return finish(0x1f);
+      if (total < 2) throw new RangeError('Length wraps the bound: receive buffer overrun');
+    }
+    if (index !== total) return 0xaa;
+    if (xorChecksum(frame.slice(0, total - 1)) !== byte) return finish(0x1f);
+    const result = handle(frame);
+    if (!result) return finish(0x1f);
+    requests.push(result.request);
+    response = result.response;
+    state = response.length ? 'respond' : 'idle';
+    return 0x79;
+  };
+  for (const byte of bytes) {
+    if (!uint(byte, 0xff)) throw new TypeError('Expected bytes');
+    replies.push(accept(byte));
+  }
+  return {state, replies, requests};
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
