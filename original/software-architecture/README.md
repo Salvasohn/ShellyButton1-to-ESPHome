@@ -10,8 +10,8 @@ flowchart TB
     E --> C[STM command transport - stm_esp_comm.c]
     C --> SPI[Mongoose GPIO software SPI]
     SPI <-->|AA 99 framed commands, ACK and XOR| STM[Embedded STM32 firmware]
-    STM --> STATE[Button status and event candidates]
-    STM -. unverified semantics .-> LED[LED / power-management functions]
+    STM --> STATE[Cached status and press flags]
+    STM -. static analysis only .-> LED[Pin patterns PA8-PA10 / low-power lifecycle]
     E -->|Reset/flash path exists in stock code| STM
 ```
 
@@ -28,6 +28,25 @@ flowchart TB
 The embedded `sensor-btn.bin` contains a Cortex-M vector table, a jump-table command dispatcher for IDs 0–9, SPI framing, status generation, press-count branches and GPIO helpers. Register constants fit STM32L0. Exact device type, installed version, LED semantics and low-power circuit operation are not established.
 
 The embedded image's CMD5 response contains version 8. This does not prove that the real device's STM32 currently runs version 8. See [command protocol](../reverse-engineering/stm32.md).
+
+## Event and command flow (static)
+
+```mermaid
+sequenceDiagram
+    participant S as STM32
+    participant E as ESP8266 stock application
+    participant A as Stock API
+    E->>S: CMD1
+    S-->>E: cached status (not cleared by reading)
+    E->>S: CMD6 (no STM32 action established)
+    E->>E: select L, SS, SSS or S by priority
+    E->>S: CMD2 with control bit 1 (request clear)
+    S-->>E: ACK (queued only)
+    E->>A: event code and event counter
+    S->>S: main loop applies clear and rebuilds cache
+```
+
+The stock order is derived from [application semantics](../reverse-engineering/stm32-application-semantics.md). It was not captured on a device.
 
 ## Stock behavior observed via API
 

@@ -54,3 +54,7 @@ The prototype uses a conservative experimental 5 µs half-period (roughly at mos
 | Exact bit timing, PCB, power-latch | Unknown |
 
 All findings are based on the stock binary, not a PCB trace. The manual ESPHome adapter is intentionally disabled by default.
+
+## Application-level use of the transport
+
+The stock wrappers above this transport (CMD1 polling followed by CMD6, CMD2 acknowledgement, CMD3 configuration, CMD4 keep-awake echo check) and the event selector are documented in [STM32 application semantics](stm32-application-semantics.md). The ESPHome reference deliberately sends only CMD5 and CMD1.

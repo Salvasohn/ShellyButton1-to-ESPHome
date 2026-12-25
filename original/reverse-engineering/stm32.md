@@ -31,17 +31,17 @@ The stock dispatcher at 0x12A4 uses a jump table at 0x4704; protocol parser at 0
 
 | CMD | Request payload | Response | Static interpretation | Handler offset |
 | ---: | ---: | ---: | --- | --- |
-| 1 | 0 | 6 | Five raw status bytes | 0x12BA |
-| 2 | 4 | 0 | First three bytes constrained to 0–6, fourth unconstrained; LED candidate only | 0x12C8 |
-| 3 | 6 | 0 | Three big-endian uint16 parameters, meaning unknown | 0x12F8 |
-| 4 | 2 | 3 | 16-bit return; keep-awake candidate only | 0x1324 |
+| 1 | 0 | 6 | Cached status, five data bytes; reading does not clear | 0x12BA |
+| 2 | 4 | 0 | Three pattern modes 0–6 (PA8–PA10) and a control byte | 0x12C8 |
+| 3 | 6 | 0 | Wake period (min), multi-press window (ms), long-press duration (ms) | 0x12F8 |
+| 4 | 2 | 3 | Keep-awake request (nominal seconds), echoed | 0x1324 |
 | 5 | 0 | 5 | Embedded image version 8 (`00 00 00 08 F7`) | 0x134E |
-| 6 | 0 | 0 | Sets internal bit 0x40; sleep candidate only | 0x1368 |
+| 6 | 0 | 0 | Sets mailbox flag 0x40; no consumer action established | 0x1368 |
 | 7 | 5 | 5 | Register/value operation, side effects unknown | 0x1386 |
 | 8 | 0 | 0 | Sets internal bit 0x80 | 0x1376 |
 | 9 | 0 | 0 | Sets internal bit 0x01 | 0x13EA |
 
-CMD2 conditions at 0x12C8, 0x12D2, 0x12DA establish bounds, **not** color or RGB mapping. Do not send unknown commands to hardware. The current ESPHome transport accepts only CMD5/CMD1.
+CMD2–CMD6 behaviour is detailed in [application semantics](stm32-application-semantics.md). The CMD2 descriptors do **not** establish a colour or RGB mapping. Do not send unknown commands to hardware. The current ESPHome transport accepts only CMD5/CMD1.
 
 ## CMD1 status fields
 
@@ -55,16 +55,16 @@ The response generation at 0x17BC and instructions 0x17C0–0x17DA show:
 | 3–4 | state + 0x2C | Big-endian 16-bit raw value |
 | 5 | — | XOR checksum |
 
-Candidate bits in byte 0:
+Byte 0 bits used by the stock ESP selector (static correspondence, not live verified):
 
-| Bit | Evidence offset | Candidate action |
+| Bit | STM32 source | Stock API code |
 | --- | --- | --- |
-| 0x02 | 0x06A2 | Time-dependent branch; long press candidate |
-| 0x04 | 0x0758 | Count == 1; single press candidate |
-| 0x08 | 0x0764 | Count == 2; double press candidate |
-| 0x10 | 0x074A | Count > 2; triple/multiple press candidate |
+| 0x02 | PC15 long-press threshold | `L` |
+| 0x04 | PC15 count == 1 | `S` |
+| 0x08 | PC15 count == 2 | `SS` |
+| 0x10 | PC15 count > 2 | `SSS` |
 
-Bits 0x01, 0x20, 0x40, 0x80 are intentionally undecoded. Multiple bits can coexist. Reads may affect flags; acknowledgement and deduplication semantics are unverified. Do not emit Home Assistant events from these bits until correlated with live presses.
+Bit 0x01 follows the PB6 input level and bits 0x20/0x40/0x80 belong to the PB3 path. Multiple bits can coexist. CMD1 reads do not clear flags; clearing is requested through CMD2 and applied asynchronously. There is no event ID, so exactly-once delivery is not established. Do not emit Home Assistant events from these bits until correlated with live presses. Details: [application semantics](stm32-application-semantics.md).
 
 Synthetic examples:
 ```sh

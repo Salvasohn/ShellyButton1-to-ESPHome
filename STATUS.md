@@ -7,7 +7,8 @@ Repository baseline: `00.00.02` (import from predecessor HomeAssistant `00.00.79
 - Model SHBTN-2 Gen1; stock HTTP single/double/triple/long press events; logical revision prod-2020-10, batch 1. No physical PCB inspection.
 - Exact RC package build `20231107-163903/v1.14.1-rc1-g0617c15`; archive, ESP and embedded STM hashes: [inventory](original/files/shbtn2-1.14.1-rc1.inventory.json).
 - Stock ESP code uses Mongoose GPIO SPI: GPIO12 MISO, 13 MOSI, 14 SCLK, 15 CS0; mode 3, MSB, CS LOW per byte; dummy AA, ACK 79/NACK 1F, up to 5 ACK reads, three 50 µs waits. GPIO16 reset path; GPIO4 asserted before companion updater reset, released after ACK, strong boot-select candidate. [Evidence](original/reverse-engineering/esp8266-spi.md).
-- STM32L0-compatible register map; exact part, electrical nets unverified. Embedded CMD5 version 8; CMD1 five raw bytes plus checksum; candidate status bits 02/04/08/10 not live events. [Evidence](original/reverse-engineering/stm32.md).
+- STM32L0-compatible register map; exact part, electrical nets unverified. Embedded CMD5 version 8; CMD1 five raw bytes plus checksum; CMD1 returns a cached, non-clearing snapshot. [Evidence](original/reverse-engineering/stm32.md).
+- [Application semantics](original/reverse-engineering/stm32-application-semantics.md) (static, not live): stock maps byte 0 bits 02/08/10/04 to L/SS/SSS/S by priority; CMD2 = three pin patterns plus conditional clear (ACK means queued only; a queued clear can erase an unpublished event, a second CMD2 can overwrite it); CMD3 = period/multi-press/long-press; CMD4 = keep-awake echo (nominal seconds); CMD6 has no established action. No event ID, so exactly-once is not established.
 - [ESPHome reference](esphome/reference/README.md): strict host-tested pure protocol/client/byte/GPIO layers, fixed pin set, 5 µs experimental half-period, default disabled SPI, CMD5 gate for CMD1, 500 ms interval; no LED/reset/sleep or HA events.
 - Original rBoot config 0x7000, dual app/FS slots. One unconfirmed trial then previous slot; byte 7 remains set and stock checks it. [Evidence](recovery/rboot-analysis.md).
 - Predecessor build: 380,672 B combined rBoot-SPI image versus 425,984 B limit; passive rBoot 380,912 B. Migrated English-label builds measured 380,672 B (STM32 SPI) and 380,880 B (passive GPIO); check current CI for subsequent sizes.
@@ -21,6 +22,8 @@ Repository baseline: `00.00.02` (import from predecessor HomeAssistant `00.00.79
 - [Boot/power interfaces](hardware/boot-power-interfaces.md): stock GPIO16 nominal reset timing; GPIO4 updater phase; STM32 PA1 SPI lifecycle, PA4–PA7 AF0, PC14 status pulse, other GPIO mode evidence and STM32 low-power PWR/SLEEPDEEP/WFI path. Physical nets/exact MCU/USB data interface remain unverified; FCC 2024 exhibit metadata only.
 
 ## Open blockers and next milestone
+
+Next offline milestone: event-lifecycle model (cached status, dirty publication, asynchronous clear, races) as a review-only host harness; no runtime gate changes or Home Assistant events.
 
 1. Preserve enclosure-closed/OTA preference. Establish whether non-invasive USB data access exists, verify PCB UART/boot/power-access evidence and obtain explicit owner approval for any full-flash reads; preserve device data privately. Determine actual installed bootloader, executing slot, alternate stock app and personalized FS validity. The offline verifier/review policy cannot approve a write.
 2. Design a recoverable, separately authorized runtime confirmation/recovery mechanism only after the hardware/stock evidence is established; power-loss and stock FS behavior remain unverified.

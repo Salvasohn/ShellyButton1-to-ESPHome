@@ -1,5 +1,11 @@
 # Changelog
 
+## 00.00.07 — 2026-12-25
+
+- Add exact-image audits of STM32 application semantics: CMD1 caching and conditional clear, CMD2 pin patterns, CMD3 timing, CMD4 keep-awake echo, CMD6 and the stock ESP event selector (62 anchored ranges, 14 synthetic tests). Static evidence only; runtime reference unchanged.
+- Document the semantics and replace the earlier candidate-bit table.
+- Add Claude Code entry points (`CLAUDE.md` imports of `AGENTS.md`) and subagent role definitions.
+
 ## 00.00.06 — 2026-12-24
 
 - Reconstruct stock GPIO4/16 reset and companion bootloader-entry call chain, timing arguments and distinct updater SPI mode field; compare against ST bootloader documentation without assuming actual BOOT0/reset wiring.

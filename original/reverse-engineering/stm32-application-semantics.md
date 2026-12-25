@@ -1,0 +1,163 @@
+# STM32 application semantics
+
+Static analysis of exactly these two images. Nothing on this page has been measured on hardware, and no offset may be applied to another build.
+
+| Image | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `sensor-btn.bin` (extracted STM32 firmware) | 18592 | `54442844ae74a51dc9d4371a3c2b40d1cbb8e32ff57e3e22a211a9743835c7a6` |
+| `wifi-button2.bin` (stock ESP8266 application) | 571408 | `dead9a7fa0fe647818f786f828060130f87fd2d5c527a32eb8823859cda0cfc2` |
+
+Offsets starting `0x402` are ESP linked addresses; other code addresses are STM32 image offsets. `state+N` is an offset into an STM32 firmware structure, not an MCU register.
+
+## Audits and their limits
+
+| Area | Audit | Anchored ranges | Synthetic tests |
+| --- | --- | ---: | ---: |
+| CMD1 cache, events, CMD2 clear | [stm32_cmd1_audit.mjs](stm32_cmd1_audit.mjs) | 13 | 4 |
+| CMD2 patterns, CMD3 timing | [stm32_patterns_audit.mjs](stm32_patterns_audit.mjs) | 18 | 3 |
+| CMD4 keep-awake, CMD6 | [stm32_power_cmd_audit.mjs](stm32_power_cmd_audit.mjs) | 14 STM + 8 ESP | 4 |
+| Stock event consumer | [esp_event_consumer_audit.mjs](esp_event_consumer_audit.mjs) | 9 | 3 |
+
+An audit verifies that hash-bound instruction ranges are unchanged and that pure models behave as written. It does **not** prove that the interpretation of those instructions is correct. Ranges are not necessarily distinct between audits.
+
+```sh
+node original/reverse-engineering/stm32_cmd1_audit.mjs <sensor-btn.bin>
+node original/reverse-engineering/stm32_patterns_audit.mjs <sensor-btn.bin> <wifi-button2.bin>
+node original/reverse-engineering/stm32_power_cmd_audit.mjs <sensor-btn.bin> <wifi-button2.bin>
+node original/reverse-engineering/esp_event_consumer_audit.mjs <wifi-button2.bin>
+```
+
+Extract `sensor-btn.bin` with [stm32_firmware_extract.py](stm32_firmware_extract.py) (`--output`).
+
+## CMD1: cached status
+
+The handler at 0x12BA–0x12C6 copies six bytes (five data bytes and XOR) from a cache at RAM 0x2000020C. It does not clear anything, so consecutive reads can return identical flags.
+
+The cache is built at 0x17BC–0x17FE: at SPI start (0x5FC), and from the main loop when `state+0x2E` mask 0x04 is set (0x3E0–0x3FA, which then clears that bit only). The main loop consumes pending commands (0xB2A) before refreshing the snapshot (0xB2E).
+
+| Response | Source | Static content |
+| --- | --- | --- |
+| byte 0 | `state+0x29` | input level and press flags |
+| byte 1 | `state+0x2A` | bit 2 reflects RCC+0x50 bit 29; a CMD2 clear leaves this byte unchanged |
+| byte 2 | `state+0x42` | lifecycle reason flags |
+| bytes 3–4 | `state+0x2C`, big-endian | scaled ADC value |
+
+### Byte 0
+
+| Bit | Static source |
+| --- | --- |
+| 0x01 | current PB6 input level (0xB36–0xB60, 0xC26) |
+| 0x02 | PC15 sequence exceeded the long-press threshold, set on the high transition |
+| 0x04 | PC15 sequence count == 1 |
+| 0x08 | PC15 sequence count == 2 |
+| 0x10 | PC15 sequence count > 2 |
+| 0x20, 0x40 | thresholds of the separately timed PB3 input (0x780–0x854) |
+| 0x80 | PB3 release |
+
+The timed count increments at 0x6DC–0x6E0. Sequence timeout and press duration compare strictly greater than `state+0x3C` and `state+0x3E`. The physical function of PB3, PB6 and PC15 is unknown.
+
+### Byte 2
+
+Reason bits are OR-ed with the lifecycle start argument at 0x5B0–0x5B6. They are cleared by a conditional CMD2 clear or by lifecycle teardown.
+
+| Value | Set at | Static source |
+| --- | --- | --- |
+| 0x01 | 0x68A | PC15 |
+| 0x10 | 0xBC6 | periodic path |
+| 0x20 | 0xADA | initial start |
+| 0x40 | 0xC16 | PB6 |
+| 0x80 | 0x7BA | PB3 |
+
+The electrical wake mechanisms behind these flags are unknown.
+
+### Bytes 3–4
+
+0x10A0–0x10BE computes `uint16((floor(3072 * uint16[0x1FF80078] / uint16(second ADC)) * uint16(first ADC)) / 4095)` using the unsigned division helper at 0x11C; it is stored via 0x434 → 0x404, which also marks the cache dirty. Units, divider and calibration are unknown.
+
+## CMD2: LED patterns and control byte
+
+### Pattern bytes 1–3
+
+Each is limited to 0–6 and drives one descriptor for PA8, PA9 and PA10.
+
+| Mode | Target output |
+| ---: | --- |
+| 0 | no operation |
+| 1 | high |
+| 2 | low |
+| 3, 4, 5, 6 | alternate, nominal half-period divisor 450, 200, 50, 1000 |
+
+The phase is `floor(uint32(tickDelta * 1000) / 289) / divisor`; even is high, odd is low. Output is written only if the global byte at 0x20000000 is nonzero (0x234). Repeating a mode keeps its time origin; changing it stores a new timestamp (0x338–0x340). Colours, external LED polarity and clock rate are unknown.
+
+### Control byte 4
+
+| Mask | Static effect |
+| --- | --- |
+| 0x01 | unknown |
+| 0x02 | requests a conditional clear (0x4AA–0x4E0) |
+| 0x04 | gates the periodic wake path |
+
+Conditional clear: if `(status0 & 0xFE) != 0` or a reason flag is set, only bit 0 of byte 0 is kept, reasons are zeroed, control bit 1 is cleared and the cache is marked dirty. Otherwise the stored control bit 1 stays set.
+
+Consequences:
+
+- A CMD2 ACK means the request was queued. It does not prove that the clear was applied or that the cache was republished.
+- CMD1 has no event ID or generation counter. Comparison, deduplication and ACK cannot give exactly-once delivery.
+- A stored control bit 1 is inert: it is tested only on a newly received CMD2 (0x49A–0x4A8) and does not clear later events.
+- The PB6 transition branches (0xB56–0xB5E, 0xBF6–0xBFE) clear only bit 0 of `state+0x29`; they do not touch the control byte. An earlier reading that they overwrite control bits was wrong: the index register holds 1 before `0x28` is added.
+
+## Event lifecycle: review findings
+
+An independent disassembly review produced the findings below. Except where the audits above cover the same instructions, they are **not yet bound by hash-checked anchors**. They are static and are the input for the offline lifecycle model.
+
+- The CMD1 copy and the CMD2 queueing run in the SPI interrupt; state changes run in the main loop. The cache write (0x17EE–0x17FE) and the mailbox drain (0x177A–0x17AA) mask that interrupt.
+- One active loop pass drains and applies commands, rebuilds the cache, then samples PB6, the stop condition, PC15 and PB3. An event generated in one pass is therefore published in the next, after that pass's drain.
+- A CMD2 that is still queued when an event is generated clears it before it is ever published.
+- A second CMD2 before the drain overwrites the first, so an ACKed clear request can be lost. A request ACKed after the last drain before teardown is also lost.
+- The clear is not selective: it removes all event and reason bits present at drain time, including unread ones.
+- Events of the same type merge without a counter; different types accumulate. Event bits survive teardown and a new lifecycle; only the CMD2 clear or the boot memset removes them.
+- The long flag is decided at release and discards the click count. PB3 thresholds are latched separately (RAM 0x20000090) and merged into byte 0 at release.
+- After a PC15 event is finalized, further PC15 input is ignored until CMD8, sleep entry or boot.
+- Reason flags can be restored from an RTC backup register at start, so reasons cleared by CMD2 may reappear after an MCU reset.
+- Press thresholds are zero after boot until CMD3 arrives.
+- No software debounce exists in the PC15 and PB3 paths.
+
+## Stock ESP event handling
+
+The CMD1 wrapper (0x40285F5C) copies three raw bytes and the big-endian value into a structure at offset 52 of the application context, then sends CMD6 (0x4028607E). The poll routine (0x402868F9) saves the previous valid flag before the read and, on the valid branch, calls 0x4027EE20, which ORs control bit 1 into CMD2 when requested and clears its local copy afterwards. A mode-2 branch (0x40286AA5–0x40286ABF) sends that acknowledgement and bypasses event selection.
+
+The selector at 0x4027D694 uses byte 0 with first-match priority:
+
+| Priority | Mask | Internal enum | API code |
+| ---: | --- | ---: | --- |
+| 1 | 0x02 | 4 | `L` |
+| 2 | 0x08 | 2 | `SS` |
+| 3 | 0x10 | 3 | `SSS` |
+| 4 | 0x04 | 1 | `S` |
+| — | none of these | — | no press event |
+
+The enum is stored at context offset 88. The selector then requests the CMD2 acknowledgement (0x4027D784) without checking its result at that call site and increments the 32-bit event counter at offset 92 (0x4027D7A5–0x4027D7AE). The serializer at 0x40256EDF–0x40256F04 converts the enum through the table at 0x40208024 into `inputs[].event` and `event_cnt`.
+
+This establishes the static correspondence between byte 0 bits and the stock API codes. It does not verify live timing, uniqueness or the physical button path, so the ESPHome reference still emits no events from these bits.
+
+## CMD3: timing configuration
+
+Three big-endian `uint16` values: wake period in minutes, multi-press window in milliseconds, long-press duration in milliseconds. The ESP wrapper (0x4027EEC4, framing 0x40286501–0x40286527) takes the period from state+0x0E (720 or 0, stored at 0x402575D7) and the two durations from the `multipush_time_between_pushes_ms.max` and `longpush_duration_ms.max` settings.
+
+The STM32 queues the values (0x12F8–0x1322) and applies them to `state+0`, `+0x3C`, `+0x3E` (0x510–0x522). The period test compares ticks since SPI teardown with `17340 * minutes` (0xBAC–0xBBA) and requires control bit 2. A period of 0 skips the comparison; it does not mean immediate wake. Press timings use `floor(uint32(delta * 1000) / 289)`, strictly greater.
+
+## CMD4: keep-awake request
+
+Request and response are one big-endian `uint16`; the response is an echo plus XOR, not a timer readback (0x1324–0x134C). The mailbox consumer (0x536–0x572, 0x468) stores the current tick at `state+0x38` and a threshold of `n * 272` at `state+0x44`. The main loop (0xAFE–0xB76) calls teardown (0x86C) when `state+0x29` bit 0 is clear and the elapsed time has reached the threshold. The initial value is 180 (48960 ticks).
+
+The stock ESP requires an exact echo and logs `keep awake for %d seconds`, so seconds are the intended unit. The four verified call sites send 0 (0x402567DE, 0x4025B482) or 360 when status bit 0 is clear (0x402577AA, 0x4025781E). Note the different tick scales (272 here, 289 elsewhere); no clock has been measured. A value of 0 makes the next eligible loop pass tear down; it does not demonstrate immediate power removal or sleep.
+
+## CMD6
+
+The handler (0x1368–0x1374) sets mailbox flag 0x40 and ACKs without payload. The mailbox consumer (0x484) does not test that flag, and its only direct caller discards the return value. No action is established. The stock ESP sends CMD6 after processing CMD1 successfully; this is not evidence that it clears flags or starts sleep, and the ESPHome reference does not send it.
+
+## Open questions
+
+- Live correlation of byte 0 with real presses, and the timing of clear versus new events.
+- Physical roles of PB3, PB6, PC15 and PA8–PA10; power and wake circuit.
+- Actual STM32 tick frequency and the version installed on a real device.
