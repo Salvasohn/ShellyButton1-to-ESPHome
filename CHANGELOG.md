@@ -1,5 +1,9 @@
 # Changelog
 
+## 00.00.18 — 2026-12-25
+
+- Record the owner-observed UART0 boot log: TX pad, bootloader, flash size, running slot and installed build. No identifiers recorded; no write to the device.
+
 ## 00.00.17 — 2026-12-25
 
 - Add the owner's board photos (metadata removed) and record multimeter measurements of the 6-pad header. No device access by the assistant.

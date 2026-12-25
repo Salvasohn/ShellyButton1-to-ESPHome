@@ -32,3 +32,17 @@ Pads are numbered 1–6 from the left on the component-side photo. Resistances w
 | 1, 2 | 3.3 V; no resistance reported | UART TX/RX candidates |
 
 Pads 4–5 read 20 kΩ and 3–4, 3–5 read 9 kΩ, consistent with two separate pull-ups of about 10 kΩ.
+
+## UART0 transmit and boot log (owner, passive listening)
+
+**Pad 1 is UART0 TX.** Adapter receive and ground only; nothing was sent to the device. ROM output (expected at 74880 baud) precedes a readable boot log at 115200 baud:
+
+| Reported | Meaning |
+| --- | --- |
+| `rBoot v1.2.1-cesanta1` | installed bootloader matches the version identified in the RC image (version string only, not a hash) |
+| `Flash Size: 16 Mbit`, DIO, 40 MHz, big flash | 2 MiB flash |
+| `Booting rom 0 (0x8000)` | the running application is in **slot 0** at this time |
+| `wifi-button2 1.0 (20231107-163903/v1.14.1-rc1-g0617c15)` | installed build matches the archived RC package |
+| `root` partition at offset 765952 (0xBB000), 262144 bytes | filesystem 0 is mounted; 71535 bytes used |
+| `Reset cause: 6 (sys reset)` | the SDK reports an external reset, not power-on; how the STM32 wakes the ESP is open |
+| `Switching debug to UART-1` | later log output leaves UART0 and goes to UART1 (GPIO2) |
