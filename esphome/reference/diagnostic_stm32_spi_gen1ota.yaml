@@ -1,0 +1,111 @@
+# SOURCE-ONLY rBoot SPI diagnostic trial candidate. NEVER flash from this CI.
+# No automatic SPI probe, reset, LEDs, deep sleep or eboot OTA.
+# GPIO12-15 are inferred from stock code, not verified on the PCB.
+esphome:
+  name: shelly-button1-stm32-gen1
+  friendly_name: "Shelly Button1 STM32 Diagnostics"
+  comment: "SHBTN-2 rBoot SPI trial candidate - migration unverified"
+
+esp8266:
+  board: esp_wroom_02
+  restore_from_flash: false
+
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [shbtn2_stm32, shbtn2_rboot_layout]
+
+# Layout adapter only. No OTA receiver, boot confirmation, revert or
+# application-level rBoot config writer. SDK RF calibration is separate.
+shbtn2_rboot_layout:
+  partitions: SHBTN-2-stock.csv
+  exclusive_ap: true
+
+shbtn2_stm32:
+  id: stm_probe
+  # Intentionally false: changing this requires an explicit source edit/build.
+  allow_hardware_probe: false
+
+logger:
+  level: INFO
+  baud_rate: 0
+
+api:
+  encryption:
+    key: !secret shelly_button1_api_key
+  reboot_timeout: 0s
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  fast_connect: true
+  power_save_mode: HIGH
+  reboot_timeout: 0s
+  ap:
+    ssid: "SHBTN2-STM32-DIAG"
+    password: !secret shelly_button1_fallback_password
+
+text_sensor:
+  - platform: template
+    name: "STM32 Version Diagnostic"
+    id: stm_version
+    entity_category: diagnostic
+    update_interval: never
+  - platform: template
+    name: "STM32 Raw Status Diagnostic"
+    id: stm_status
+    entity_category: diagnostic
+    update_interval: never
+
+  - platform: template
+    name: "rBoot Configuration Diagnostic"
+    id: rboot_diag
+    entity_category: diagnostic
+    update_interval: never
+
+button:
+  - platform: template
+    name: "Read rBoot Status"
+    entity_category: diagnostic
+    on_press:
+      - lambda: |-
+          // Read-only, 80-byte aligned buffer; no settings, credentials or dumps.
+          if (ESP.getFlashChipRealSize() != 0x200000 ||
+              ESP.getFlashChipSize() != 0x200000) {
+            id(rboot_diag).publish_state("BLOCKED: unexpected flash size");
+            return;
+          }
+          uint32_t words[20]{};
+          if (!ESP.flashRead(0x7000, words, sizeof(words))) {
+            id(rboot_diag).publish_state("ERROR: rBoot config read");
+            return;
+          }
+          const uint8_t *b = reinterpret_cast<const uint8_t *>(words);
+          if (b[0] != 0xE1 || b[1] != 1 || b[5] != 2 || b[3] > 1 || b[6] > 1 ||
+              b[2] != 0 || words[3] != 0x8000 || words[4] != 0x108000 ||
+              words[7] == 0 || words[7] > 0xB2FF0 ||
+              words[8] == 0 || words[8] > 0xB2FF0 ||
+              words[11] != 0xBB000 || words[12] != 0x1BB000 ||
+              words[15] != 0x40000 || words[16] != 0x40000) {
+            id(rboot_diag).publish_state("ERROR: rBoot layout mismatch");
+            return;
+          }
+          char msg[145];
+          snprintf(msg, sizeof(msg),
+                   "current=%u previous=%u unconfirmed=%u attempts=%u update=%u user_flags=%08lX",
+                   unsigned(b[3]), unsigned(b[6]), unsigned(b[7]),
+                   unsigned(b[8]), unsigned(b[9]), static_cast<unsigned long>(words[19]));
+          id(rboot_diag).publish_state(msg);
+  - platform: template
+    name: "Read STM32 Version (CMD5)"
+    entity_category: diagnostic
+    on_press:
+      - lambda: |-
+          id(stm_version).publish_state(id(stm_probe).read_version());
+  - platform: template
+    name: "Read STM32 Raw Status (CMD1)"
+    entity_category: diagnostic
+    on_press:
+      - lambda: |-
+          id(stm_status).publish_state(id(stm_probe).read_status());

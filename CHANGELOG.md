@@ -1,0 +1,44 @@
+# Changelog
+
+## 00.00.06 — 2026-12-24
+
+- Reconstruct stock GPIO4/16 reset and companion bootloader-entry call chain, timing arguments and distinct updater SPI mode field; compare against ST bootloader documentation without assuming actual BOOT0/reset wiring.
+- Audit embedded STM32 SPI lifecycle, pin modes, status-snapshot pulse, ADC-related output, CMD2 descriptors and Stop-mode-style PWR/SLEEPDEEP/WFI path; do not assign physical latch, switch or LED nets from code alone.
+- Document USB/ROM access constraints, candidate FCC exhibit metadata and non-invasive owner-approved observation path. Two exact-image audits and six synthetic tests passed locally. No hardware connection, readback or runtime changes.
+
+## 00.00.05 — 2026-12-24
+
+- Specify an owner-approved future read-only ESP8266 acquisition using pinned esptool, two independent complete 2 MiB readbacks and private local storage.
+- Add offline full-region verification and default fingerprint redaction, exact RC factory-prefix/FS comparisons and bounded rBoot-layout checks; recovery remains blocked independently of capture matching.
+- Add seven synthetic tests, including CLI and same-file rejection. No hardware access, acquisition or firmware changes.
+
+## 00.00.04 — 2026-12-24
+
+- Reconstruct stock user_flags producer, migration, commit/revert and exact 80-byte read / 84-byte config-write operations; distinguish app ROM default size from slot capacity.
+- Audit factory SPIFFS geometry, live/stale page index and five files; retain configuration/authentication values privately, not in reports.
+- Add hash-bound instruction/FS audits and synthetic preflight model; add review gate and read-only diagnostic user_flags/ROM-size checks. No new writer or OTA receiver, no hardware action.
+
+## 00.00.03 — 2026-12-24
+
+- Reproduce the exact stock rBoot audit against hash-matched original images (six Node tests).
+- Replace both diagnostic rBoot receiver configurations with a fixed, layout-only adapter, preserving upstream Apache-2.0 attribution and mandatory RF/cache wrappers; remove the unconditional confirmation timer and OTA/revert receiver.
+- Add a pure fail-closed trial review policy and strict mock tests (both slot directions, fresh session-bound evidence, prior app/FS, health and owner authorization); no runtime confirmation or write.
+- Add CI rejection tests for wrong layout/OTA and inspect the linked images for wrappers and absence of receiver symbols. Physical recovery remains unverified.
+
+All version numbers in this repository follow `XX.XX.XX`; source-project version ranges below are historical provenance, not tags in this repository.
+
+## 00.00.02 — 2026-12-24
+
+- Import and reorganize the completed HomeAssistant research through version 00.00.79 in an independent English-language repository.
+- Preserve Python/Node/C++ analysis and tests; translate documentation and ESPHome UI labels; require an explicit private host in stock log probe.
+- Document hardware, stock software architecture, porting strategy, reference application and rBoot recovery. Record original-file hashes and build IDs, not third-party binaries or acquisition locations; retain acquisition records only in the restricted internal archive.
+- Add MIT license for project-authored material, attribution, compact status and agent rules, PR-only compile/test checks and immutable version-tag workflow.
+- Consolidate the unreleased bootstrap into one clean feature commit; no hardware installation, new physical test or confirmed recovery.
+
+### Prior engineering milestones (2026-12-23/24; predecessor 00.00.68–00.00.79)
+
+- Inspected stock Mongoose ZIP manifests and built a model-specific experimental rBoot configuration.
+- Reconstructed the embedded STM firmware and command lengths; identified candidate press masks, then prepared transport-independent protocol core and restricted client.
+- Established STM-side GPIO register operations, ESP stock configuration schema and compiled SPI defaults; correlated the active stock STM software SPI path and reset references.
+- Added injected GPIO byte bus, manual ESPHome probe and strict mock tests (00.00.78); verified both ordinary diagnostic build targets.
+- Verified original rBoot fallback branch and stock FS upgrade concern, built combined rBoot/SPI trial candidate (00.00.79), converted image 380,672 bytes and size check passed. Details in [rBoot analysis](recovery/rboot-analysis.md).
