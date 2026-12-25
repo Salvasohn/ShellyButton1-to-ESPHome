@@ -9,6 +9,12 @@ Owner-performed, closed enclosure, stock firmware 1.14.1-rc1, read-only `/status
 | Next press, about 1 minute later | `uptime` 3 s, `button`, `S`, count 10 | fresh ESP boot |
 | Next press, about 1 minute later | `uptime` 2 s, `button`, `S`, count 11 | fresh ESP boot |
 
+## USB removal (unexplained)
+
+In a separate run with USB connected for less than 3 minutes, the device stayed reachable for about 63 s after unplugging. `uptime` at unplugging was not recorded.
+
+Static analysis does not explain this yet: stock runs a 1 s timer from boot that requests shutdown from tick 51 once external power is gone (boot reasons `poweron` and PB3 wait until 165 s uptime), and an expired STM32 deadline stops the link as soon as PB6 is low. Candidates, none verified: PB6 stays high for a while, PB6 bounce restarts the link, or a `poweron`-type boot reached 165 s. To discriminate, poll `/status` every second across an unplug after more than 5 minutes on USB and record `charger`, `uptime`, `act_reasons` and the last reply.
+
 An earlier observation on USB power reported an `uptime` of 585 s.
 
 ## What this supports

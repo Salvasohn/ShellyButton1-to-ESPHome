@@ -82,6 +82,13 @@ export const STM_REARM_ANCHORS = [
   ['backup-register-access',0x25c4,0x25dc,'ad5079f64ac87a40c996a5eb33e6f111b2419f3cfcaf9968a1a35a8b80a8cb95'],
   ['start-saves-reasons',0x5b8,0x5d6,'3d2afeac654f2edd08cbef7ec4b5e048f87351611f1454e4c8130c83dfe77684'],
   ['boot-restores-reasons',0xaaa,0xae8,'12947b8e3175bcf85b55decd9e6f6174018958fcf9612bc61bf8d1c2ae73df02'],
+  // External power removal.
+  ['external-power-rise-while-active',0xaea,0xafe,'1dc131653fa813d91d8495bb48f0a0c2e960d13a59de89de5bed551d9d280f86'],
+  ['external-power-change-while-active',0xb32,0xb62,'d9d51701c5e06b9c2e60638ec57394d1bc4a9e1c8be796b363743dda1a26ed58'],
+  ['external-power-interrupt-mode',0xd40,0xd52,'4a8c610a2f81c3800cffd39683379751948f42a45df43fb6436ccff537962a0e'],
+  ['interrupt-callback',0x378,0x3b8,'1cb9dde1efcf0152bf374432c23e376501363dcf83c160ec778ace8c6389e939'],
+  ['timebase-extension',0x1174,0x1184,'ed4183351419be30568a213cce91c2fd478d05dd75b5156a87cd2d66cb439ace'],
+  ['timebase-read',0x11a4,0x11ca,'586d006a84345220407a34faa26463eaac6cf66524cedf7c3c42731cf1fd1dbb'],
 ];
 
 // Half-open linked IROM addresses.
@@ -130,6 +137,11 @@ export const ESP_REARM_ANCHORS = [
   ['reasons-accumulate',0x402869b9,0x402869f1,'2d2d7a954244e706eac1c768ae167930ce0a5159c392d5cd5271ea05c8fdee71'],
   ['reason-printer',0x40264cf8,0x40264dee,'18247f1150ee3819d600c16b13ec82ca6876967508b7c4a7aac0fbad8f362e45'],
   ['status-serializer-reasons',0x402576b3,0x40257720,'16f1a70d4bd525342e05b199c904a7bd8b8194d84f35e693ccfa29a832a76c83'],
+  ['sleep-allowed-check',0x4025bea4,0x4025bf2f,'90c6a83964c962267113b53593d540d7dcf46410741500c35c10e8d2e6116f47'],
+  ['inactivity-timer-start',0x40258d7e,0x40258da7,'7b0596b6de2ca9646e83798d9352ec79ca89fe446f47f33093a13014192ab261'],
+  ['inactivity-timer-callback',0x402807c0,0x40280869,'07731f276fd5e7c2cfd945af38e84e0639ee5f80728f5391ed2e390396ff34ac'],
+  ['poll-shutdown-conditions',0x40286ad7,0x40286b63,'1cff4a64de1ecbe1b03612f406ccf54c2b7dfbf0dda69e15b853e636e66eba05'],
+  ['poll-connect-failure-check',0x40286b65,0x40286b91,'a29bf86d3421218c05f74a9b69d1e218bfacf5a61a6d3ebc43434166811ec344'],
 ];
 
 // Complete direct CALL0 sites per target; any extra or missing site fails.
@@ -144,6 +156,7 @@ export const ESP_CALLERS = [
   ['CMD7 read sender', 0x40285ebc, [0x4026437c,0x40286984]],
   ['CMD7 write sender', 0x40286558, [0x40256ad5,0x4027d7b4,0x4028078f]],
   ['CMD5 sender', 0x40286094, [0x40254e5b,0x4026430d,0x40264b0d]],
+  ['sleep-allowed check', 0x4025bea4, [0x402574d1,0x4025762d,0x4025765c,0x402585e0,0x4028082d,0x40286aa8,0x40286ad7,0x4028a4fc]],
   ['shutdown helper', 0x40280748, [0x4025762a,0x40257677,0x402585e5,0x4027d623,0x402807a9,0x40280839,0x40286b9d]],
 ];
 
@@ -156,6 +169,8 @@ export const ESP_LITERALS = [
   [0x40264376, 0x40256abc, 0x3ffee074], // backup register 1 -> event counter
   [0x402752b9, 0x40275164, 0x40256ac0], // factory-reset callback clears the counter
   [0x402576c5, 0x40256f7c, 0x40264cf8], // status act_reasons printer
+  [0x40258d8f, 0x40258d38, 0x402807c0], // 1 s repeating inactivity timer
+  [0x402807d8, 0x40254394, 0x3ffe8b7c], // inactivity state, counter at +4
   [0x402642ef, 0x402642ac, 0x40254ed0], // data-ready handler
 ];
 const ESP_LOGS = [[0x40286270, 'BTN press ack'], [0x40285e64, 'blocked button processing'],
@@ -167,6 +182,13 @@ export const ACT_REASONS = [[0x04, 'battery', 0x40264cd8], [0x01, 'button', 0x40
 
 // Every aligned word that can load the state base; all users were reviewed for +0x40/+0x41.
 export const STATE_LITERALS = [0x36c,0x3dc,0x400,0x41c,0x460,0x480,0x578,0x61c,0x774,0x85c,0x8b0,0xa00,0xc34];
+
+// Complete Thumb BL sites: the only deadline reloads and lifecycle starts.
+export const STM_CALLERS = [
+  ['deadline setter', 0x468, [0x56e, 0x60e]],
+  ['lifecycle start', 0x57c, [0x68c, 0x7bc, 0xae4, 0xbc8, 0xbce, 0xc18]],
+  ['lifecycle stop', 0x86c, [0x9e4, 0xb72]],
+];
 
 const sha = data => createHash('sha256').update(data).digest('hex');
 const hex = n => '0x' + n.toString(16).toUpperCase();
@@ -190,6 +212,20 @@ export function directCallers(image, target, segments = [[0, IROM_BYTES, IROM], 
   return found;
 }
 
+// Thumb BL (T1) scan at every halfword; data that looks like a call is reported too.
+export function thumbCallers(image, target) {
+  const found = [];
+  for (let at = 0; at + 4 <= image.length; at += 2) {
+    const high = image.readUInt16LE(at), low = image.readUInt16LE(at + 2);
+    if ((high & 0xf800) !== 0xf000 || (low & 0xd000) !== 0xd000) continue;
+    const sign = high >> 10 & 1;
+    const i1 = ~((low >> 13 & 1) ^ sign) & 1, i2 = ~((low >> 11 & 1) ^ sign) & 1;
+    const offset = (sign ? -0x1000000 : 0) + i1 * 0x800000 + i2 * 0x400000 + (high & 0x3ff) * 0x1000 + (low & 0x7ff) * 2;
+    if (at + 4 + offset === target) found.push(at);
+  }
+  return found;
+}
+
 export function audit(stm, esp) {
   if (!Buffer.isBuffer(stm) || stm.length !== 18592 || sha(stm) !== STM_SHA256)
     throw new Error('Unexpected STM32 image: exact factory RC image required');
@@ -201,6 +237,8 @@ export function audit(stm, esp) {
   if (!same(alignedWords(stm, STATE), STATE_LITERALS)) throw new Error('State-base literal set disagrees');
   if (stm.readUInt32LE(0x4704 + 8 * 4) !== 0x08001376 || stm.readUInt32LE(0x4704 + 9 * 4) !== 0x080013ea)
     throw new Error('CMD8/CMD9 dispatch entries disagree');
+  for (const [label, target, callers] of STM_CALLERS)
+    if (!same(thumbCallers(stm, target), callers)) throw new Error('Thumb caller set disagrees: ' + label);
   for (const [label, target, callers] of ESP_CALLERS) {
     if (!same(directCallers(esp, target), callers)) throw new Error('Direct caller set disagrees: ' + label);
     if (label.endsWith('sender') && alignedWords(esp, target).length) throw new Error('Unexpected pointer to ' + label);
@@ -243,10 +281,24 @@ export function audit(stm, esp) {
       uses: {0: 'ESP shutdown marker 0xF0F1F2F3', 1: 'event counter', 4: 'STM32 reasons with marker 0xA5A5A5xx'},
       bootReasonAfterReset: 'saved reasons if the marker is valid, otherwise 0x20',
       retentionVerified: false},
+    externalPowerRemoval: {
+      stm: 'PB6 change while active updates status bit 0 and the cache only; no deadline reload, no start',
+      deadlineReloads: ['CMD4 at 0x56E', 'link start at 0x60E'], pb6Interrupt: 'rising edge only',
+      esp: '1 s timer from boot; from its 51st tick it shuts down as soon as sleep is allowed',
+      sleepAllowed: 'no external power, no update; with reasons 0x20 or 0x80 only after 165 s uptime',
+      observed63sExplained: false},
     limitations: ['static review; no live timing or physical button mapping',
       'direct calls and aligned pointers only; computed indirect calls are not excluded'],
     deviceAccessed: false,
   };
+}
+
+// Nominal seconds from external power removal to the first stop, for an ESP boot and STM32 link
+// start at the same time and no other events. Excludes poll, shutdown and client delays.
+export function nominalStopAfterUnplug({unplugUptime, reasons}) {
+  if (!Number.isFinite(unplugUptime) || unplugUptime < 0 || !uint(reasons, 0xff)) throw new TypeError('Expected uptime and reason byte');
+  const espUptime = reasons & 0xa0 ? 165 : 51, stmUptime = 180 * 272 / 289;
+  return Math.max(0, Math.min(espUptime, stmUptime) - unplugUptime);
 }
 
 export function actReasons(mask) {

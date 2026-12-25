@@ -1,5 +1,9 @@
 # Changelog
 
+## 00.00.13 — 2026-12-25
+
+- Record an unexplained 63 s delay after USB removal; audit the stock 1 s shutdown timer, sleep conditions and STM32 deadline reload. No device access by the assistant.
+
 ## 00.00.12 — 2026-12-25
 
 - Record owner-performed stock API observations (fresh boot per battery press, wake press reported, USB wake reason) without device identifiers.

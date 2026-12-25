@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { actReasons, audit, alignedWords, bootReason, applyGate, bootGate, directCallers, feedParser, pollGate, xorChecksum,
+import { actReasons, audit, alignedWords, bootReason, applyGate, bootGate, directCallers, feedParser, nominalStopAfterUnplug, pollGate, thumbCallers, xorChecksum,
   ESP_CALLERS, ESP_REARM_ANCHORS, STM_REARM_ANCHORS } from '../stm32_rearm_audit.mjs';
 
 const configured = () => applyGate(bootGate(), 'cmd3', {windowMs: 500, longMs: 800});
@@ -133,4 +133,21 @@ test('an MCU reset with a valid saved reason does not report power-on', () => {
   assert.equal(bootReason(0xa5a5a540), 0x40);
   for (const invalid of [0, 0x01, 0xa5a5a401, 0xffffffff]) assert.equal(bootReason(invalid), 0x20);
   assert.throws(() => bootReason(-1), /uint32/);
+});
+
+test('Thumb caller scan decodes forward and backward BL', () => {
+  const image = Buffer.alloc(32);
+  image.writeUInt16LE(0xf000, 4); image.writeUInt16LE(0xf804, 6); // 4 -> 0x10
+  image.writeUInt16LE(0xf7ff, 24); image.writeUInt16LE(0xfff8, 26); // 24 -> 12
+  assert.deepEqual(thumbCallers(image, 0x10), [4]);
+  assert.deepEqual(thumbCallers(image, 12), [24]);
+  assert.deepEqual(thumbCallers(image, 0), []);
+});
+
+test('modelled stop after external power removal depends on uptime and boot reason', () => {
+  assert.equal(nominalStopAfterUnplug({unplugUptime: 223, reasons: 0x40}), 0);
+  assert.equal(nominalStopAfterUnplug({unplugUptime: 11, reasons: 0x40}), 40);
+  assert.equal(nominalStopAfterUnplug({unplugUptime: 0, reasons: 0x40}), 51); // below the observed 63 s
+  assert.equal(nominalStopAfterUnplug({unplugUptime: 102, reasons: 0x20}), 63);
+  assert.throws(() => nominalStopAfterUnplug({unplugUptime: -1, reasons: 0}), /uptime/);
 });

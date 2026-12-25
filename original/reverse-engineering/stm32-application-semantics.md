@@ -17,7 +17,7 @@ Offsets starting `0x402` are ESP linked addresses; other code addresses are STM3
 | CMD2 patterns, CMD3 timing | [stm32_patterns_audit.mjs](stm32_patterns_audit.mjs) | 18 | 3 |
 | CMD4 keep-awake, CMD6 | [stm32_power_cmd_audit.mjs](stm32_power_cmd_audit.mjs) | 14 STM + 8 ESP | 4 |
 | Stock event consumer | [esp_event_consumer_audit.mjs](esp_event_consumer_audit.mjs) | 9 | 3 |
-| PC15 gate, CMD8/CMD9, stock sequence | [stm32_rearm_audit.mjs](stm32_rearm_audit.mjs) | 67 STM + 44 ESP, 8 caller sets | 14 |
+| PC15 gate, CMD8/CMD9, stock sequence | [stm32_rearm_audit.mjs](stm32_rearm_audit.mjs) | 73 STM + 49 ESP, 8 caller sets | 16 |
 | Event lifecycle model | [stm32_event_lifecycle_model.mjs](stm32_event_lifecycle_model.mjs) | 33 + 6 RAM literals | 16 |
 
 An audit verifies that hash-bound instruction ranges are unchanged and that pure models behave as written. It does **not** prove that the interpretation of those instructions is correct. Ranges are not necessarily distinct between audits.
@@ -237,6 +237,10 @@ CMD1 byte 2 is ORed into the ESP context (0x402869EE) and printed as `act_reason
 With 0x20 set and the shutdown marker present, stock reports `periodic` instead (0x402869A5). `charger` is CMD1 byte 0 bit 0 (PB6 level). [Stock observations](../../hardware/observations.md) match `button`/PC15 and `ext_power`/PB6.
 
 A warm STM32 reset restores old reasons while CMD3 thresholds are zero, so reason 0x20 is not a reliable resend trigger: send CMD3 on every ESP boot and after every host-triggered STM32 reset. No CMD1 field that reliably reveals other STM32 resets was found.
+
+## Shutdown after external power is lost
+
+The STM32 deadline is reloaded only by CMD4 and by a link start from inactive (0x468, called at 0x56E and 0x60E). The PB6 interrupt is rising-edge only; a low level is found by polling, and an expired deadline then stops the link in the same pass. The stock ESP runs a 1 s timer from boot (0x40258D8F, 0x402807C0) and from tick 51 requests shutdown (CMD2, CMD7, CMD9, CMD4(0)) once sleep is allowed (0x4025BEA4). External power blocks sleep; boot reasons 0x20 and 0x80 block it until 165 s uptime. No 60 s unplug timer was found. An [observed 63 s delay](../../hardware/observations.md#usb-removal-unexplained) is not explained by these paths.
 
 ## Open questions
 
