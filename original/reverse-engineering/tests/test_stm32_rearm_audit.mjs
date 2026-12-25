@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { audit, alignedWords, applyGate, bootGate, directCallers, feedParser, pollGate, xorChecksum,
+import { actReasons, audit, alignedWords, bootReason, applyGate, bootGate, directCallers, feedParser, pollGate, xorChecksum,
   ESP_CALLERS, ESP_REARM_ANCHORS, STM_REARM_ANCHORS } from '../stm32_rearm_audit.mjs';
 
 const configured = () => applyGate(bootGate(), 'cmd3', {windowMs: 500, longMs: 800});
@@ -118,4 +118,19 @@ test('a partial frame waits without a timeout and recovers within 24 filler byte
     assert.deepEqual([recovered.state, recovered.requests.at(-1)], ['idle', {cmd: 8}]);
   }
   assert.equal(feedParser([0x99, 3, 21, ...Array(21).fill(0xaa)]).state, 'receive');
+});
+
+test('reason bits map to stock names; the PB3 bit has none', () => {
+  assert.deepEqual(actReasons(0x01), ['button']);
+  assert.deepEqual(actReasons(0x40), ['ext_power']);
+  assert.deepEqual(actReasons(0x7d), ['battery', 'button', 'periodic', 'poweron', 'sensor', 'ext_power']);
+  assert.deepEqual(actReasons(0x82), []);
+  assert.throws(() => actReasons(256), /reason byte/);
+});
+
+test('an MCU reset with a valid saved reason does not report power-on', () => {
+  assert.equal(bootReason(0xa5a5a501), 0x01);
+  assert.equal(bootReason(0xa5a5a540), 0x40);
+  for (const invalid of [0, 0x01, 0xa5a5a401, 0xffffffff]) assert.equal(bootReason(invalid), 0x20);
+  assert.throws(() => bootReason(-1), /uint32/);
 });

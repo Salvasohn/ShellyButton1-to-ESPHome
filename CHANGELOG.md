@@ -1,5 +1,10 @@
 # Changelog
 
+## 00.00.12 — 2026-12-25
+
+- Record owner-performed stock API observations (fresh boot per battery press, wake press reported, USB wake reason) without device identifiers.
+- Audit CMD7 backup registers, `event_cnt` persistence and the wake-reason table (rearm audit now 67 STM and 44 ESP ranges); correct the CMD3 resend advice.
+
 ## 00.00.11 — 2026-12-25
 
 - Add a pure, default-disabled STM32 session controller (keep-awake first, confirm-zero events, CMD8 re-arm, one shared minimum gap) with host tests; the command writer gains a spacing setter with an unchanged 500 ms default. Not connected to the component.

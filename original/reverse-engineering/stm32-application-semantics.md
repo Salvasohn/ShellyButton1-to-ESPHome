@@ -17,7 +17,7 @@ Offsets starting `0x402` are ESP linked addresses; other code addresses are STM3
 | CMD2 patterns, CMD3 timing | [stm32_patterns_audit.mjs](stm32_patterns_audit.mjs) | 18 | 3 |
 | CMD4 keep-awake, CMD6 | [stm32_power_cmd_audit.mjs](stm32_power_cmd_audit.mjs) | 14 STM + 8 ESP | 4 |
 | Stock event consumer | [esp_event_consumer_audit.mjs](esp_event_consumer_audit.mjs) | 9 | 3 |
-| PC15 gate, CMD8/CMD9, stock sequence | [stm32_rearm_audit.mjs](stm32_rearm_audit.mjs) | 63 STM + 35 ESP, 8 caller sets | 12 |
+| PC15 gate, CMD8/CMD9, stock sequence | [stm32_rearm_audit.mjs](stm32_rearm_audit.mjs) | 67 STM + 44 ESP, 8 caller sets | 14 |
 | Event lifecycle model | [stm32_event_lifecycle_model.mjs](stm32_event_lifecycle_model.mjs) | 33 + 6 RAM literals | 16 |
 
 An audit verifies that hash-bound instruction ranges are unchanged and that pure models behave as written. It does **not** prove that the interpretation of those instructions is correct. Ranges are not necessarily distinct between audits.
@@ -206,6 +206,37 @@ The handler (0x1368–0x1374) sets mailbox flag 0x40 and ACKs without payload. T
 PC15 low, PB3 low, PB6 high or the periodic timer restart the link and raise PA1. PB6 high blocks the timeout teardown; the stock ESP reports that bit as USB power. The stock application does not renew CMD4 in normal operation and sends 360 only from its update callback.
 
 **Assumption, not verified:** PA1 enables the ESP8266 supply, so CMD4 expiry or CMD4(0) cuts power to a running ESP. The tick is consistent with LSI/128 (about 289 Hz at 37 kHz); with LSI tolerance, the default 180 is very roughly two to four minutes. On battery, firmware that sends no CMD4 (crashed, in a bootloader, or in a long OTA) could therefore lose power during a flash write. Only measurements can decide this.
+
+## CMD7: backup registers, event counter
+
+Request (5 bytes): register number, ORed with 0x80 to write, then a big-endian `uint32` (zero for reads). The response is the value read back plus checksum; registers above 4 are NACKed (0x1386, 0x25C4).
+
+| Register | Stock use |
+| ---: | --- |
+| 0 | ESP shutdown marker `F0F1F2F3` (0x4028078F) |
+| 1 | `event_cnt`: read at boot (0x4026437C), written per event (0x4027D7B4), zeroed on factory reset (0x40256AD5) |
+| 2, 3 | no use found |
+| 4 | STM32 reason flags, tagged `A5A5A5xx` (0x5CC) |
+
+The values are assumed to survive STM32 sleep and pin reset but not loss of all supply. The command writer deliberately does not send CMD7.
+
+## Wake reasons
+
+CMD1 byte 2 is ORed into the ESP context (0x402869EE) and printed as `act_reasons` (0x40264CF8).
+
+| Bit | String | STM32 source |
+| --- | --- | --- |
+| 0x01 | `button` | PC15 |
+| 0x04 | `battery` | none found |
+| 0x08 | `sensor` | none found |
+| 0x10 | `periodic` | timer |
+| 0x20 | `poweron` | boot without a valid register 4 |
+| 0x40 | `ext_power` | PB6 |
+| 0x80 | not printed | PB3 |
+
+With 0x20 set and the shutdown marker present, stock reports `periodic` instead (0x402869A5). `charger` is CMD1 byte 0 bit 0 (PB6 level). [Stock observations](../../hardware/observations.md) match `button`/PC15 and `ext_power`/PB6.
+
+A warm STM32 reset restores old reasons while CMD3 thresholds are zero, so reason 0x20 is not a reliable resend trigger: send CMD3 on every ESP boot and after every host-triggered STM32 reset. No CMD1 field that reliably reveals other STM32 resets was found.
 
 ## Open questions
 

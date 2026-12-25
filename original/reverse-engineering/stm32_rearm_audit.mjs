@@ -77,6 +77,11 @@ export const STM_REARM_ANCHORS = [
   ['wake-by-pb3',0x796,0x7c2,'d139d9aae97d7f0d53c79d1e8125707533b646ea7f107e1eeed94058ec26f4cf'],
   ['wake-by-period',0xba2,0xbce,'2dbd16f9e3f99ce05f4ec279fd48c1075e4b4d902ab3e524f3746f66464d1933'],
   ['wake-by-pb6',0xbd2,0xc1e,'fc9d4f9693ffba65d67c34271640fff8a12d724553751acfb66387ad6a0b054e'],
+  // CMD7 backup registers and reasons.
+  ['cmd7-handler',0x1386,0x13ea,'ff8c8456347ca4d4f4581b64086f1ae7014b7bd11ffe88dc0cf61e60e5819e7f'],
+  ['backup-register-access',0x25c4,0x25dc,'ad5079f64ac87a40c996a5eb33e6f111b2419f3cfcaf9968a1a35a8b80a8cb95'],
+  ['start-saves-reasons',0x5b8,0x5d6,'3d2afeac654f2edd08cbef7ec4b5e048f87351611f1454e4c8130c83dfe77684'],
+  ['boot-restores-reasons',0xaaa,0xae8,'12947b8e3175bcf85b55decd9e6f6174018958fcf9612bc61bf8d1c2ae73df02'],
 ];
 
 // Half-open linked IROM addresses.
@@ -116,6 +121,15 @@ export const ESP_REARM_ANCHORS = [
   ['stm-updater-entry',0x40280cf0,0x40280d56,'ef25b6e84ebe8b1c556797f0a13987213ccf146ebedbc067221cad9443308046'],
   ['setup-mode-expiry',0x4025bef1,0x4025bf1a,'a74b92befd4c82039fc8540db42e82ba69292de30934faf21aa914eb5da4b923'],
   ['shutdown-final-return',0x4025b430,0x4025b46d,'c06e4fe93b0e98470b5bb9f75bb4e6c175f74f5af70d09b44967c0f045c53d57'],
+  ['cmd7-read-sender',0x40285ebc,0x40285f3a,'0d2768f60ebbc76b6339316d8fb03c13268518e51a08e9cfdfcfb26c433c5b7f'],
+  ['cmd7-write-sender',0x40286558,0x402865f7,'0bca1eb014f4ac83890d4ee5d7e1b503a8647545bac2ccb6d4a12be9a2474cc4'],
+  ['event-counter-restore',0x40264376,0x40264381,'66a22189062338f5660cce22afedce0eda1f1a90577d6e79d236e0b4a72fc6db'],
+  ['event-counter-factory-reset',0x40256ac0,0x40256adf,'f66c8ef627adc1734d7a0e81206414e240dc57eabce8ea149e994c9d7007eb2d'],
+  ['factory-reset-callback',0x4027f779,0x4027f785,'5dcca70a954f1550e157d99e54b85777bc1974c63ba4c1e70daef76806813111'],
+  ['powerup-reason-rewrite',0x40286975,0x402869b9,'bdbccee1f52009e56655bc4c3297ae7067411900e314597ae84d1a63dcf25066'],
+  ['reasons-accumulate',0x402869b9,0x402869f1,'2d2d7a954244e706eac1c768ae167930ce0a5159c392d5cd5271ea05c8fdee71'],
+  ['reason-printer',0x40264cf8,0x40264dee,'18247f1150ee3819d600c16b13ec82ca6876967508b7c4a7aac0fbad8f362e45'],
+  ['status-serializer-reasons',0x402576b3,0x40257720,'16f1a70d4bd525342e05b199c904a7bd8b8194d84f35e693ccfa29a832a76c83'],
 ];
 
 // Complete direct CALL0 sites per target; any extra or missing site fails.
@@ -127,6 +141,8 @@ export const ESP_CALLERS = [
   ['CMD3 sender', 0x402864c4, [0x4027eeef]],
   ['CMD3 settings wrapper', 0x4027eec4, [0x40254e94,0x402575da,0x40275224,0x40286b97]],
   ['CMD4 sender', 0x40286110, [0x402567de,0x402577aa,0x4025781e,0x4025b482]],
+  ['CMD7 read sender', 0x40285ebc, [0x4026437c,0x40286984]],
+  ['CMD7 write sender', 0x40286558, [0x40256ad5,0x4027d7b4,0x4028078f]],
   ['CMD5 sender', 0x40286094, [0x40254e5b,0x4026430d,0x40264b0d]],
   ['shutdown helper', 0x40280748, [0x4025762a,0x40257677,0x402585e5,0x4027d623,0x402807a9,0x40280839,0x40286b9d]],
 ];
@@ -137,10 +153,17 @@ export const ESP_LITERALS = [
   [0x4028a472, 0x4028a3e8, 0x4028a4c8], // delivered -> one-shot CMD8 callback
   [0x4028a513, 0x4028a4c4, 0x402807a4], // CMD8 callback -> shutdown timer
   [0x4027ec56, 0x4027ec30, 0x402868c0], // status poll timer
+  [0x40264376, 0x40256abc, 0x3ffee074], // backup register 1 -> event counter
+  [0x402752b9, 0x40275164, 0x40256ac0], // factory-reset callback clears the counter
+  [0x402576c5, 0x40256f7c, 0x40264cf8], // status act_reasons printer
   [0x402642ef, 0x402642ac, 0x40254ed0], // data-ready handler
 ];
 const ESP_LOGS = [[0x40286270, 'BTN press ack'], [0x40285e64, 'blocked button processing'],
   [0x40280740, 'usb on - no shutdown']];
+
+// Mask, API name and the literal that names it, in output order.
+export const ACT_REASONS = [[0x04, 'battery', 0x40264cd8], [0x01, 'button', 0x40264ce4], [0x10, 'periodic', 0x40264ce8],
+  [0x20, 'poweron', 0x40264cec], [0x08, 'sensor', 0x40264cf0], [0x40, 'ext_power', 0x40264cf4]];
 
 // Every aligned word that can load the state base; all users were reviewed for +0x40/+0x41.
 export const STATE_LITERALS = [0x36c,0x3dc,0x400,0x41c,0x460,0x480,0x578,0x61c,0x774,0x85c,0x8b0,0xa00,0xc34];
@@ -185,7 +208,7 @@ export function audit(stm, esp) {
   for (const [pc, literal, value] of ESP_LITERALS)
     if (l32rAddress(esp.subarray(pc - IROM, pc - IROM + 3), pc) !== literal ||
         esp.readUInt32LE(literal - IROM) !== value) throw new Error('Callback literal disagrees at ' + hex(pc));
-  for (const [literal, text] of ESP_LOGS) {
+  for (const [literal, text] of [...ESP_LOGS, ...ACT_REASONS.map(([, name, literal]) => [literal, name])]) {
     const at = esp.readUInt32LE(literal - IROM) - IROM;
     if (at < 0 || esp.toString('latin1', at, at + text.length + 1) !== text + '\0') throw new Error('Log label disagrees: ' + text);
   }
@@ -215,10 +238,26 @@ export function audit(stm, esp) {
       highInSleep: ['PA2', 'PA15', 'PB0'], espSupplyControlVerified: false},
     keepAwake: {defaultValue: 180, ticksPerUnit: 272, clock: 'LSI/128', stockRenewsInNormalOperation: false,
       stockRenewsDuringUpdate: '360 when more than 240 s since the last request', readback: false},
+    backupRegisters: {command: 7, request: 'len 5: register | 0x80 for write, then uint32 big-endian (zero for read)',
+      response: 'uint32 big-endian read back, then checksum', highestRegister: 4,
+      uses: {0: 'ESP shutdown marker 0xF0F1F2F3', 1: 'event counter', 4: 'STM32 reasons with marker 0xA5A5A5xx'},
+      bootReasonAfterReset: 'saved reasons if the marker is valid, otherwise 0x20',
+      retentionVerified: false},
     limitations: ['static review; no live timing or physical button mapping',
       'direct calls and aligned pointers only; computed indirect calls are not excluded'],
     deviceAccessed: false,
   };
+}
+
+export function actReasons(mask) {
+  if (!uint(mask, 0xff)) throw new TypeError('Expected reason byte');
+  return ACT_REASONS.filter(([bit]) => mask & bit).map(([, name]) => name);
+}
+
+// Reason byte after an MCU reset, from backup register 4.
+export function bootReason(saved) {
+  if (!uint(saved, 0xffffffff)) throw new TypeError('Expected uint32');
+  return (saved & 0xffffff00) >>> 0 === 0xa5a5a500 ? saved & 0xff : 0x20;
 }
 
 // Pure review model of the PC15 gate. Ticks are nonzero uint32 values; link assumed active.
