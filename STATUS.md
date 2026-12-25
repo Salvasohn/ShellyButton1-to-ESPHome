@@ -24,7 +24,7 @@ Repository baseline: `00.00.02` (import from predecessor HomeAssistant `00.00.79
 
 ## Open blockers and next milestone
 
-Offline event model, host policy and command writer are done. Next offline milestone: integration design of the application (read/clear/re-arm/keep-awake scheduling, spacing conflict 500 ms vs 20 ms) and a non-invasive, owner-approved hardware measurement plan for power and SPI.
+Offline event model, host policy, command writer and [session controller](esphome/software-architecture/session-controller.md) are done. **Next step needs the owner:** approve Stage A of the [measurement plan](hardware/measurement-plan.md) (closed enclosure, observation only). Remaining offline items: CMD3 failure blocking CMD1, clear-permission dead end, probe/session bus arbitration, ESPHome integration behind default-off gates.
 
 1. Preserve enclosure-closed/OTA preference. Establish whether non-invasive USB data access exists, verify PCB UART/boot/power-access evidence and obtain explicit owner approval for any full-flash reads; preserve device data privately. Determine actual installed bootloader, executing slot, alternate stock app and personalized FS validity. The offline verifier/review policy cannot approve a write.
 2. Design a recoverable, separately authorized runtime confirmation/recovery mechanism only after the hardware/stock evidence is established; power-loss and stock FS behavior remain unverified.

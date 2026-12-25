@@ -27,7 +27,7 @@ The read-only transport and client are unchanged and still cannot send a writing
 | `immediate_teardown` | Additionally required for CMD4(0) |
 | Arguments | Modes 0–6, control bits 0x02/0x04 only, non-zero CMD3 press durations |
 | Version | A valid CMD5 reply with version 8 read by this writer |
-| Spacing | 500 ms between bus attempts, version reads included |
+| Spacing | 500 ms by default between bus attempts, version reads included; `set_spacing_ms()` is for a single bus owner such as the [session controller](session-controller.md) |
 | Relock | Any failed attempt, `set_enabled` or `relock()` requires a new version read |
 
 Nothing is resent. `queued()` means ACK (and for CMD4 an exact echo), not applied. After `kTransport`, `kAckTimeout`, `kChecksum` or `kBadEcho` the request may have been queued.
@@ -41,7 +41,7 @@ Nothing is resent. `queued()` means ACK (and for CMD4 an exact echo), not applie
 
 CMD1 stays with the read-only path. A caller must still provide: the bus session (`GpioByteBus` needs one), a single owner of spacing and relock across probe and writer, and the sequencing above.
 
-The 500 ms spacing is inherited from the manual probe. It is much slower than the 20 ms `retryMs` of the host event policy and widens the window in which presses are lost. It has to be revisited before event handling is built on this layer.
+The 500 ms default is inherited from the manual probe. It is much slower than the 20 ms `retryMs` of the host event policy and widens the window in which presses are lost. The [session controller](session-controller.md) replaces it with one shared, unmeasured minimum gap.
 
 ## Power open questions
 

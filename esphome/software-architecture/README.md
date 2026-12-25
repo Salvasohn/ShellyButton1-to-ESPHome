@@ -48,3 +48,7 @@ Calls closer than 500 ms are blocked. The status field is raw, not a Home Assist
 ## Future architecture
 
 The final application should add an explicit hardware-abstraction layer for verified button events, LED commands, battery/charging and power state. It must handle event acknowledgement and first wake press reliably. CMD1 returns a cached snapshot without an event ID and CMD2 only queues a conditional clear ([application semantics](../../original/reverse-engineering/stm32-application-semantics.md)), so the design cannot assume exactly-once delivery. The host must also send CMD3 after an STM32 reset and CMD8 after each PC15 event; neither is in the read-only reference. The [host policy design](../../original/reverse-engineering/stm32-host-event-policy.md) is not wired into the component. The [review-only recovery policy](../../recovery/trial-policy.md) remains independent of the runtime driver and does not invoke a writer. Neither an API connection alone nor a successful compile is a health check.
+
+## Writing layers (not connected)
+
+The [command writer](command-writer.md) and the [session controller](session-controller.md) are pure, host-tested designs. The component includes neither.

@@ -69,3 +69,5 @@ Stock RC manifest and bootloader literals agree on the dual-slot layout: 2 MiB, 
 4. Correlate STM32 status bytes against real presses and determine event clearing.
 
 References: [Shelly Button1 knowledge base](https://kb.shelly.cloud/knowledge-base/shelly-button-1), [Gen1 HTTP API](https://shelly-api-docs.shelly.cloud/gen1/#shelly-button1).
+
+The unexecuted [measurement plan](measurement-plan.md) lists the observations that would test the power and SPI assumptions; each stage needs owner approval.

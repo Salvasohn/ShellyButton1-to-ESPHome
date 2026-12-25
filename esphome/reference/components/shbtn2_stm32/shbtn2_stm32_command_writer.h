@@ -223,8 +223,8 @@ struct WriterVersionResult {
 };
 
 // Same gating model as ManualProbe: default disabled, a valid CMD5 version 8
-// first, 500 ms between bus attempts, relock on any failure. One call makes at
-// most one attempt. The caller owns the bus session and any retry decision.
+// first, 500 ms between bus attempts (unless set_spacing_ms() changes it),
+// relock on any failure. One call makes at most one attempt. The caller owns the bus session and any retry decision.
 class CommandWriter {
  public:
   static constexpr uint32_t kExpectedVersion = 8;
@@ -240,6 +240,9 @@ class CommandWriter {
   void set_permissions(const WriterPermissions &permissions) {
     permissions_ = permissions;
   }
+  // Only for an owner that schedules all bus traffic itself (Stm32Session).
+  void set_spacing_ms(uint32_t spacing_ms) { spacing_ms_ = spacing_ms; }
+  bool version_ok() const { return version_ok_; }
   // Call after an STM32 reset or any bus failure seen by another user.
   void relock() { version_ok_ = false; }
 
@@ -304,7 +307,7 @@ class CommandWriter {
 
  private:
   bool cooling(uint32_t now) const {
-    return attempted_ && uint32_t(now - last_ms_) < kCooldownMs;
+    return attempted_ && uint32_t(now - last_ms_) < spacing_ms_;
   }
   void mark_attempt(uint32_t now) {
     attempted_ = true;
@@ -351,6 +354,7 @@ class CommandWriter {
   bool version_ok_{false};
   bool attempted_{false};
   uint32_t last_ms_{0};
+  uint32_t spacing_ms_{kCooldownMs};
 };
 
 }  // namespace shbtn2_stm32

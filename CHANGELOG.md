@@ -1,5 +1,10 @@
 # Changelog
 
+## 00.00.11 — 2026-12-25
+
+- Add a pure, default-disabled STM32 session controller (keep-awake first, confirm-zero events, CMD8 re-arm, one shared minimum gap) with host tests; the command writer gains a spacing setter with an unchanged 500 ms default. Not connected to the component.
+- Add an unexecuted, staged hardware measurement plan. A public-source search found no citable teardown or flashing report for this model. No device access.
+
 ## 00.00.10 — 2026-12-25
 
 - Add a pure, default-disabled CMD2/3/4/8 command writer with host tests; not connected to the ESPHome component.
