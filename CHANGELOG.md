@@ -1,5 +1,9 @@
 # Changelog
 
+## 00.00.08 — 2026-12-25
+
+- Add a review-only CMD1/CMD2 event-lifecycle host model with hash-bound anchors (29 ranges, 6 RAM literals) and 12 synthetic tests covering duplicate, erased and overwritten requests, merged events and the start window. No runtime change, no device access.
+
 ## 00.00.07 — 2026-12-25
 
 - Add exact-image audits of STM32 application semantics: CMD1 caching and conditional clear, CMD2 pin patterns, CMD3 timing, CMD4 keep-awake echo, CMD6 and the stock ESP event selector (62 anchored ranges, 14 synthetic tests). Static evidence only; runtime reference unchanged.

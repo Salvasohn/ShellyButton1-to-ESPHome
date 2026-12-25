@@ -17,6 +17,7 @@ Offsets starting `0x402` are ESP linked addresses; other code addresses are STM3
 | CMD2 patterns, CMD3 timing | [stm32_patterns_audit.mjs](stm32_patterns_audit.mjs) | 18 | 3 |
 | CMD4 keep-awake, CMD6 | [stm32_power_cmd_audit.mjs](stm32_power_cmd_audit.mjs) | 14 STM + 8 ESP | 4 |
 | Stock event consumer | [esp_event_consumer_audit.mjs](esp_event_consumer_audit.mjs) | 9 | 3 |
+| Event lifecycle model | [stm32_event_lifecycle_model.mjs](stm32_event_lifecycle_model.mjs) | 29 + 6 RAM literals | 12 |
 
 An audit verifies that hash-bound instruction ranges are unchanged and that pure models behave as written. It does **not** prove that the interpretation of those instructions is correct. Ranges are not necessarily distinct between audits.
 
@@ -25,6 +26,7 @@ node original/reverse-engineering/stm32_cmd1_audit.mjs <sensor-btn.bin>
 node original/reverse-engineering/stm32_patterns_audit.mjs <sensor-btn.bin> <wifi-button2.bin>
 node original/reverse-engineering/stm32_power_cmd_audit.mjs <sensor-btn.bin> <wifi-button2.bin>
 node original/reverse-engineering/esp_event_consumer_audit.mjs <wifi-button2.bin>
+node original/reverse-engineering/stm32_event_lifecycle_model.mjs <sensor-btn.bin>
 ```
 
 Extract `sensor-btn.bin` with [stm32_firmware_extract.py](stm32_firmware_extract.py) (`--output`).
@@ -108,7 +110,9 @@ Consequences:
 
 ## Event lifecycle: review findings
 
-An independent disassembly review produced the findings below. Except where the audits above cover the same instructions, they are **not yet bound by hash-checked anchors**. They are static and are the input for the offline lifecycle model.
+An independent disassembly review produced the findings below. The [lifecycle model](stm32_event_lifecycle_model.mjs) reproduces the CMD1 cache, CMD2 queueing and clear, pass order, start and stop behaviour as a pure host model with hash-bound anchors. Findings about PB3 latching, the long-press decision, PC15 gating, RTC reason restore, boot-time thresholds, debounce and interrupt masking are **not modelled and not yet hash-anchored**. The model is for review only: it does not emit events or change the runtime gates.
+
+Additional model details: a start while already active only adds the reason flag; during a fresh start the link is enabled after the cache is zeroed and before it is rebuilt, so a read in that window gets an invalid all-zero reply; the pass that stops the link still samples the inputs.
 
 - The CMD1 copy and the CMD2 queueing run in the SPI interrupt; state changes run in the main loop. The cache write (0x17EE–0x17FE) and the mailbox drain (0x177A–0x17AA) mask that interrupt.
 - One active loop pass drains and applies commands, rebuilds the cache, then samples PB6, the stop condition, PC15 and PB3. An event generated in one pass is therefore published in the next, after that pass's drain.

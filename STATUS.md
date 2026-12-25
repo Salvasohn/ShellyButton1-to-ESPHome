@@ -23,7 +23,7 @@ Repository baseline: `00.00.02` (import from predecessor HomeAssistant `00.00.79
 
 ## Open blockers and next milestone
 
-Next offline milestone: event-lifecycle model (cached status, dirty publication, asynchronous clear, races) as a review-only host harness; no runtime gate changes or Home Assistant events.
+Offline [event-lifecycle model](original/reverse-engineering/stm32_event_lifecycle_model.mjs) is done: duplicates and lost events are both possible. Next offline milestone: host-side event-handling design (read, acknowledge, de-duplicate, first wake press) tested against that model; no runtime gate changes or Home Assistant events.
 
 1. Preserve enclosure-closed/OTA preference. Establish whether non-invasive USB data access exists, verify PCB UART/boot/power-access evidence and obtain explicit owner approval for any full-flash reads; preserve device data privately. Determine actual installed bootloader, executing slot, alternate stock app and personalized FS validity. The offline verifier/review policy cannot approve a write.
 2. Design a recoverable, separately authorized runtime confirmation/recovery mechanism only after the hardware/stock evidence is established; power-loss and stock FS behavior remain unverified.
