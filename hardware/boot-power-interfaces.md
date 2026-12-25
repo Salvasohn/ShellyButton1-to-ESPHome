@@ -59,6 +59,8 @@ Distinguish two interfaces:
 
 Optional non-invasive observation, only if the owner agrees: With stock firmware still installed, use a known data-capable Micro-USB cable and observe Windows Device Manager before/after connecting the normally operating device to an ordinary PC USB port. Note whether a new USB device/COM port appears; do not open the port or issue commands. Preserve identifiers locally, report only device/port presence and class. USB connection can wake the unit. Do not change settings, reset it, open the enclosure, attach UART wires, or issue updater commands during this observation. A missing enumeration does not prove D+/D− are unconnected; cable, driver, bridge and USB mode can affect the result. A new COM port is not proof of safe bootloader access.
 
+[Observed](observations.md#usb-enumeration): the running stock device does not enumerate on a PC, so Micro-USB currently offers no way to back up or restore flash with the enclosure closed.
+
 The owner prefers an OTA path without opening the unit. Continue stock-only/software work until a safe recovery route is demonstrated. An actual full readback is still pending and no trial is approved from static evidence alone.
 
 ## Reproduce the offline evidence checks

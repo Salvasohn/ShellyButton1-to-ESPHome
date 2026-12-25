@@ -1,6 +1,6 @@
 # Hardware measurement plan
 
-**Status:** Stage A partly carried out ([observations](observations.md)): A1 covered, A3 done with minute resolution; A2 done with one-second `/status` polling: immediate loss after long USB operation; a 63 s delay after short operation remains partly unexplained (see [observations](observations.md#usb-removal)). A4 and A5 are open. Stage B has not been carried out. Each stage needs the owner's explicit approval. The plan tests assumptions from static analysis of the exact stock images; see [application semantics](../original/reverse-engineering/stm32-application-semantics.md) and [boot and power interfaces](boot-power-interfaces.md).
+**Status:** Stage A partly carried out ([observations](observations.md)): A1 covered, A3 done with minute resolution; A2 done with one-second `/status` polling: immediate loss after long USB operation; a 63 s delay after short operation remains partly unexplained (see [observations](observations.md#usb-removal)). A5 found no USB device with a data-capable cable; A4 is open. Stage B has not been carried out. Each stage needs the owner's explicit approval. The plan tests assumptions from static analysis of the exact stock images; see [application semantics](../original/reverse-engineering/stm32-application-semantics.md) and [boot and power interfaces](boot-power-interfaces.md).
 
 ## Stage A: closed enclosure, stock firmware, observation only
 

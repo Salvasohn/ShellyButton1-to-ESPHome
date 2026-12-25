@@ -19,6 +19,10 @@ Stock runs a 1 s timer from boot that requests shutdown from tick 51 once extern
 
 An earlier observation on USB power reported an `uptime` of 585 s.
 
+## USB enumeration
+
+A Windows PC listed no new present device about 20 seconds after connecting the button. A control run with the same cable (through a Micro-USB to USB-C adapter) listed a phone, so the cable carries data. No USB-serial bridge or other USB function appeared on the running stock device. This is strong evidence that there is no usable USB programming path in normal operation. It does not prove that the data lines are unconnected: a function that only appears in a boot mode, or an effect of the adapter orientation, is not excluded.
+
 ## What this supports
 
 - On battery the ESP is off or in a reset-causing sleep between presses; the two cannot be distinguished.

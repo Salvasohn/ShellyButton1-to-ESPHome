@@ -1,5 +1,9 @@
 # Changelog
 
+## 00.00.15 — 2026-12-25
+
+- Record the owner-performed USB enumeration check: no device on a PC with a data-capable cable; no closed-enclosure flash access over USB found. No runtime change.
+
 ## 00.00.14 — 2026-12-25
 
 - Record the owner-performed one-second polling run: immediate loss of the stock device on USB removal after long operation, matching the static prediction. No runtime change.
