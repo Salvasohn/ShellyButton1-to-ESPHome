@@ -73,3 +73,5 @@ References: [Shelly Button1 knowledge base](https://kb.shelly.cloud/knowledge-ba
 The unexecuted [measurement plan](measurement-plan.md) lists the observations that would test the power and SPI assumptions; each stage needs owner approval.
 
 [Stock-device observations](observations.md) records what the unmodified device reported through its API.
+
+[Board inspection](board-inspection.md) records the parts visible on an opened unit.

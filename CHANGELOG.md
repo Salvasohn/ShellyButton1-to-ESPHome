@@ -1,5 +1,9 @@
 # Changelog
 
+## 00.00.16 — 2026-12-25
+
+- Record the photo-based board inspection of an opened unit (MCU STM32L031G6, candidate programming header, second button). No electrical measurement, no device access by the assistant.
+
 ## 00.00.15 — 2026-12-25
 
 - Record the owner-performed USB enumeration check: no device on a PC with a data-capable cable; no closed-enclosure flash access over USB found. No runtime change.
