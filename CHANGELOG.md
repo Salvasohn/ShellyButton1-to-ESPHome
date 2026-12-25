@@ -1,5 +1,9 @@
 # Changelog
 
+## 00.00.19 — 2026-12-25
+
+- Record owner-performed serial download mode, the verified header assignment, two identical full backups and the match of bootloader and running application with the archived RC. No firmware write.
+
 ## 00.00.18 — 2026-12-25
 
 - Record the owner-observed UART0 boot log: TX pad, bootloader, flash size, running slot and installed build. No identifiers recorded; no write to the device.

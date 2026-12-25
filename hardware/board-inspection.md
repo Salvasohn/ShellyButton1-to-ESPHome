@@ -46,3 +46,29 @@ Pads 4–5 read 20 kΩ and 3–4, 3–5 read 9 kΩ, consistent with two separate
 | `root` partition at offset 765952 (0xBB000), 262144 bytes | filesystem 0 is mounted; 71535 bytes used |
 | `Reset cause: 6 (sys reset)` | the SDK reports an external reset, not power-on; how the STM32 wakes the ESP is open |
 | `Switching debug to UART-1` | later log output leaves UART0 and goes to UART1 (GPIO2) |
+
+## Serial download mode and first full backup (owner, 2026-12-25)
+
+| Pad | Function |
+| --- | --- |
+| 1 | UART0 TX (verified by boot log) |
+| 2 | UART0 RX (verified by esptool communication) |
+| 3 | 3.3 V |
+| 4 | holding it to GND keeps the ESP silent; reset/enable candidate |
+| 5 | GPIO0 (held low through a resistor at power-up gives download mode) |
+| 6 | GND |
+
+- esptool 5.0.2 identified an ESP8266EX with a 26 MHz crystal and 2 MiB flash (manufacturer 0x0B, device 0x4015). No auto-reset: use `--before no-reset --after no-reset-stub`.
+- A single 2 MiB read repeatedly stopped mid-transfer on the owner's wiring. Sixteen 128 KiB reads with retry succeeded. Two complete reads were identical (2,097,152 bytes). The dumps contain credentials and stay with the owner; neither they nor their full hashes are stored here.
+
+### What the dump confirms (hashes of code regions and 80 configuration bytes only)
+
+| Region | Result |
+| --- | --- |
+| rBoot, bytes 4–2319 | **identical** to the archived RC package (the first four flash-parameter bytes differ) |
+| slot 0 application, 571408 bytes | **identical** to the archived RC application (SHA-256 `dead9a7f…cfc2`) |
+| slot 1, same length | a different image; not identified |
+| configuration at `0x7000` | magic `E1`, version 1, mode 0, current 0, previous 1, count 2, unconfirmed 0, attempts 0, update 0, user_flags 0 |
+| slot addresses / sizes | `0x8000` / `0x108000`, both `0x8B810`; filesystems `0xBB000` / `0x1BB000`, both `0x40000` |
+
+The static analysis of rBoot and the running application therefore applies to this unit. Restore by writing the backup has not been exercised.
