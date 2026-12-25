@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { audit, LIFECYCLE_ANCHORS, createState, readCmd1, receiveCmd2, loopPass, teardown,
-  beginStart, finishStart, start } from '../stm32_event_lifecycle_model.mjs';
+  beginStart, finishStart, start, receiveCmd8, sleepEntry } from '../stm32_event_lifecycle_model.mjs';
 import { selectStockEvent } from '../esp_event_consumer_audit.mjs';
 
 const CLEAR = {modes: [0,0,0], control: 2};
@@ -13,6 +13,7 @@ const started = () => start(createState(), 0x20);
 // Pass 1 generates, pass 2 publishes.
 const published = (events) => loopPass(loopPass(started(), {events}), {});
 const send = (s, request = CLEAR) => receiveCmd2(s, request).state;
+const rearm = s => receiveCmd8(s).state;
 
 test('range table is bounded and unknown images fail closed', () => {
   assert.equal(new Set(LIFECYCLE_ANCHORS.map(r => r[0])).size, LIFECYCLE_ANCHORS.length);
@@ -47,7 +48,7 @@ test('duplicate is readable between CMD2 ACK and the rebuild', () => {
 });
 
 test('event generated while CMD2 is queued is erased unpublished', () => {
-  const s = loopPass(send(published(0x04)), {events: 0x02});
+  const s = loopPass(rearm(send(published(0x04))), {events: 0x02});
   assert.equal(s.status0, 0x02); // drain preceded sampling
   const erased = loopPass(send(loopPass(started(), {events: 0x04})));
   assert.equal(erased.status0, 0);
@@ -78,10 +79,10 @@ test('control bit1 without events is inert for later events', () => {
 });
 
 test('different flags accumulate, L wins; same type merges', () => {
-  const both = loopPass(loopPass(published(0x04), {events: 0x02}));
+  const both = loopPass(loopPass(rearm(published(0x04)), {events: 0x02}));
   assert.equal(both.status0, 0x06);
   assert.equal(code(both), 'L');
-  const twice = loopPass(loopPass(published(0x04), {events: 0x04}));
+  const twice = loopPass(loopPass(rearm(published(0x04)), {events: 0x04}));
   assert.deepEqual(readCmd1(twice), readCmd1(published(0x04)));
 });
 
@@ -118,4 +119,31 @@ test('start window exposes an invalid all-zero reply', () => {
 test('bits outside the stock press mask select no event', () => {
   for (const flags of [0x01,0x20,0x40,0x80,0xe1]) assert.equal(selectStockEvent(flags), null);
   assert.equal(code(published(0xe0)), null);
+});
+
+test('a finalized PC15 event disarms; CMD2 clear, teardown and start do not re-arm', () => {
+  const event = published(0x04);
+  assert.equal(event.armed, false);
+  const cleared = loopPass(send(event));
+  for (const s of [cleared, start(teardown(cleared), 0x01)])
+    assert.equal(loopPass(s, {events: 0x08}).status0, 0);
+  const slept = start(sleepEntry(cleared), 0x01);
+  assert.equal(slept.armed, true);
+  assert.equal(loopPass(slept, {events: 0x08}).status0, 0x08);
+  assert.throws(() => loopPass(started(), {events: 0x0c}), /one PC15/);
+});
+
+test('PB3 bits are neither gated nor disarming', () => {
+  assert.equal(loopPass(published(0x04), {events: 0x20}).status0, 0x24);
+  assert.equal(published(0xe0).armed, true);
+});
+
+test('CMD8 only re-arms, after CMD2 at the same drain, and a fresh start drops it', () => {
+  const event = published(0x04);
+  const queued = rearm(rearm(event)); // coalesces
+  assert.equal(queued.armed, false); // applied at the drain only
+  assert.deepEqual(loopPass(queued), {...event, armed: true});
+  const both = loopPass(send(rearm(event)), {events: 0x02}); // queue order is irrelevant
+  assert.deepEqual([both.status0, both.armed], [0x02, false]);
+  assert.equal(loopPass(start(teardown(rearm(event)), 0x01)).armed, false);
 });

@@ -1,5 +1,10 @@
 # Changelog
 
+## 00.00.09 — 2026-12-25
+
+- Audit the PC15 input gate, CMD8/CMD9 and the stock startup/event/shutdown command sequence (34 STM and 30 ESP ranges, 8 tests).
+- Add a host event-policy design with CMD8 re-arming and bounded exhaustive interleaving tests; extend the lifecycle model with the input gate. Design and host tests only; no runtime change, no device access.
+
 ## 00.00.08 — 2026-12-25
 
 - Add a review-only CMD1/CMD2 event-lifecycle host model with hash-bound anchors (29 ranges, 6 RAM literals) and 12 synthetic tests covering duplicate, erased and overwritten requests, merged events and the start window. No runtime change, no device access.

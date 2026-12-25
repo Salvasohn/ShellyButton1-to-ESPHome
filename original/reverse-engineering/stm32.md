@@ -38,8 +38,8 @@ The stock dispatcher at 0x12A4 uses a jump table at 0x4704; protocol parser at 0
 | 5 | 0 | 5 | Embedded image version 8 (`00 00 00 08 F7`) | 0x134E |
 | 6 | 0 | 0 | Sets mailbox flag 0x40; no consumer action established | 0x1368 |
 | 7 | 5 | 5 | Register/value operation, side effects unknown | 0x1386 |
-| 8 | 0 | 0 | Sets internal bit 0x80 | 0x1376 |
-| 9 | 0 | 0 | Sets internal bit 0x01 | 0x13EA |
+| 8 | 0 | 0 | Re-arms PC15 event input | 0x1376 |
+| 9 | 0 | 0 | Mutes PC15 input until teardown | 0x13EA |
 
 CMD2–CMD6 behaviour is detailed in [application semantics](stm32-application-semantics.md). The CMD2 descriptors do **not** establish a colour or RGB mapping. Do not send unknown commands to hardware. The current ESPHome transport accepts only CMD5/CMD1.
 

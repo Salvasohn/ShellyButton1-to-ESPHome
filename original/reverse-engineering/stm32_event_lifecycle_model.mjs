@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Review-only pure host model of the CMD1/CMD2 event lifecycle. Not a firmware
+// Review-only pure host model of the CMD1/CMD2/CMD8 event lifecycle. Not a firmware
 // emulator or driver: no SPI, GPIO, timers, Home Assistant events or device access.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -37,6 +37,10 @@ export const LIFECYCLE_ANCHORS = [
   ['primary-event-flags',0x73a,0x772,'2f24c3a75befc6b81592c5b9162b21595165b40369fb2c14c0990af9c6024572'],
   ['secondary-release-flags',0x81a,0x856,'4a47a5d420f60f8fb85c8a73ecdd931b29e7560b44bd9ffa52e7d4f8da860025'],
   ['measurement-store-dirty',0x404,0x41a,'71dcada1bfca9e979ce4501fca8220cbfecdb47138ad4721e10124e5e683479a'],
+  ['pc15-input-gate',0x628,0x63e,'3e3b6ee8c32191bcc84cef42b36b47814dc73b3b862d50890a6ce2041e648d7a'],
+  ['pc15-finalize-disarm',0x6ae,0x6b8,'354f1bc884bf67f915fdc007121e14f15e9a78280902a057f12dc0ab18b52ac7'],
+  ['cmd8-rearm',0x560,0x568,'330ee64370d66012d0684d5e45fda37654b1b59505a3b539cc580478672f32bd'],
+  ['sleep-entry-rearm',0x96a,0x976,'007d0310ba3b4082e2cf27d84973deccdb7b226a3dc7290406ee807942729790'],
 ];
 
 // RAM literal words that bind the ranges above to the cache, mailbox and state.
@@ -56,15 +60,18 @@ export function audit(image) {
 
 const isUint = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
 function expect(ok, what) { if (!ok) throw new TypeError('Expected ' + what); }
+// Status0 bits finalized by the PC15 path; 0xE0 (PB3) is not gated.
+const PC15_MASK = 0x1e;
 const copy = s => ({...s, cache: Buffer.from(s.cache), mailbox: s.mailbox && {...s.mailbox}});
 
-// RAM fields: status0 state+0x29, status1 +0x2A, value +0x2C, reasons +0x42.
+// RAM fields: status0 state+0x29, status1 +0x2A, value +0x2C, armed +0x40, reasons +0x42.
+// The CMD9 mute (+0x41) is not modelled: a host must not send CMD9 in normal operation.
 export function createState({status0 = 0, status1 = 0, reasons = 0, value = 0,
-  control = 0, dirty = false, active = false} = {}) {
+  control = 0, dirty = false, active = false, armed = true} = {}) {
   expect([status0,status1,reasons,control].every(n => isUint(n, 0xff)) && isUint(value, 0xffff),
     'byte fields and uint16 value');
   return {status0, status1, reasons, value, control, dirty: Boolean(dirty), mailbox: null,
-    cache: Buffer.alloc(6), active: Boolean(active)};
+    pendingCmd8: false, armed: Boolean(armed), cache: Buffer.alloc(6), active: Boolean(active)};
 }
 
 function rebuild(s) {
@@ -84,7 +91,14 @@ export function receiveCmd2(state, {modes, control}) {
   return {state: next, ack: true};
 }
 
-function applyMailbox(s) {
+// One mailbox: the CMD8 flag coalesces and is applied after CMD2.
+export function receiveCmd8(state) {
+  const next = copy(state);
+  next.pendingCmd8 = true;
+  return {state: next, ack: true};
+}
+
+function applyCmd2(s) {
   if (!s.mailbox) return;
   s.control = s.mailbox.control;
   s.mailbox = null;
@@ -96,12 +110,25 @@ function applyMailbox(s) {
   }
 }
 
-// Stop: reasons and active only. status0, control, dirty, cache, mailbox remain.
+function applyMailbox(s) {
+  applyCmd2(s);
+  if (s.pendingCmd8) {
+    s.armed = true;
+    s.pendingCmd8 = false;
+  }
+}
+
+// Stop: reasons and active only. status0, control, armed, dirty, cache, mailbox remain.
 export function teardown(state) {
   const next = copy(state);
   next.reasons = 0;
   next.active = false;
   return next;
+}
+
+// Separate explicit step: sleep entry stops the link first, then re-arms PC15.
+export function sleepEntry(state) {
+  return {...teardown(state), armed: true};
 }
 
 // First half of a start. While inactive, the link is up with a zeroed cache until
@@ -113,6 +140,7 @@ export function beginStart(state, reason) {
   if (!next.active) {
     next.cache = Buffer.alloc(6);
     next.mailbox = null;
+    next.pendingCmd8 = false;
   }
   return next;
 }
@@ -129,10 +157,13 @@ export function finishStart(state) {
 export const start = (state, reason) => finishStart(beginStart(state, reason));
 
 // One active main-loop pass. level: PB6 input; keepAwakeExpired: timer input;
-// events: status0 bits 1-7 finalized by PC15/PB3; value: new scaled ADC reading.
+// events: status0 bits 1-7 finalized by PC15/PB3, at most one PC15 bit per pass; value: new
+// scaled ADC reading. PC15 bits are dropped while disarmed, and one disarms the input.
+// Press timing, including a press held across finalization, is in stm32_rearm_audit.mjs.
 export function loopPass(state, {level, keepAwakeExpired = false, events = 0, value} = {}) {
   expect(state.active, 'an active state');
   expect(isUint(events, 0xfe) && (events & 1) === 0, 'event mask within 0xFE');
+  expect(((events & PC15_MASK) & ((events & PC15_MASK) - 1)) === 0, 'at most one PC15 bit');
   expect(level === undefined || typeof level === 'boolean', 'boolean level');
   expect(value === undefined || isUint(value, 0xffff), 'uint16 value');
   let next = copy(state);
@@ -147,9 +178,11 @@ export function loopPass(state, {level, keepAwakeExpired = false, events = 0, va
   }
   // The input polls below still run in the pass that stops the link.
   if (!(next.status0 & 1) && keepAwakeExpired) next = teardown(next);
-  if (events) {
-    next.status0 |= events;
+  const produced = next.armed ? events : events & ~PC15_MASK;
+  if (produced) {
+    next.status0 |= produced;
     next.dirty = true;
+    if (produced & PC15_MASK) next.armed = false;
   }
   if (value !== undefined) {
     next.value = value;

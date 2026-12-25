@@ -44,9 +44,10 @@ sequenceDiagram
     S-->>E: ACK (queued only)
     E->>A: event code and event counter
     S->>S: main loop applies clear and rebuilds cache
+    E->>S: CMD8 after event delivery (re-arm PC15 input)
 ```
 
-The stock order is derived from [application semantics](../reverse-engineering/stm32-application-semantics.md). It was not captured on a device.
+Without CMD8 the STM32 ignores further PC15 input until sleep or boot. At startup the stock application also sends CMD3 (press thresholds). The stock order is derived from [application semantics](../reverse-engineering/stm32-application-semantics.md). It was not captured on a device.
 
 ## Stock behavior observed via API
 

@@ -1,0 +1,230 @@
+// SPDX-License-Identifier: MIT
+// Offline evidence for the PC15 input gate, CMD8/CMD9 and the stock host sequence.
+// Not a driver or firmware emulator: no device, SPI, GPIO or network access.
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { STM_SHA256, verifyRanges } from './stm32_hardware_audit.mjs';
+import { call0Target, l32rAddress } from './esp_stm_transport_audit.mjs';
+
+export const ESP_SHA256 = 'dead9a7fa0fe647818f786f828060130f87fd2d5c527a32eb8823859cda0cfc2';
+const IROM = 0x40208000, IROM_BYTES = 0x84020, IRAM = 0x40100000;
+const STATE = 0x20000094;
+
+// Half-open image offsets, SHA-256 only. No firmware bytes embedded.
+export const STM_REARM_ANCHORS = [
+  ['gate-check-block-then-armed',0x628,0x63e,'3e3b6ee8c32191bcc84cef42b36b47814dc73b3b862d50890a6ce2041e648d7a'],
+  ['press-start-requires-armed',0x662,0x688,'8c550dd5ab1694bb3ced030d7035e406fbc60e2b08be8912d1c2d7f6f6fb0549'],
+  ['press-restart-timestamp',0x692,0x6a2,'ab54ccc3f7cf1c0c0b117d6fe941a8ff59eea59d95e2f0e371a3b3238b4eb5d7'],
+  ['finalize-disarms',0x6ae,0x6b6,'cc16410ea21f431a8e97e84434be7800face83fe8b38dd0b1e0e3f9ac160118c'],
+  ['sequence-window-while-held',0x70c,0x73a,'2fedfab384eb1838507ba495cf9c1c075508642d1f8e0f2d111d980e86072d65'],
+  ['release-uses-press-start',0x6da,0x70c,'317e4e4ed787813c86514183f65ed966d970830aaa3daa6f842797700196c405'],
+  ['drain-and-config-dispatch',0x484,0x49a,'08cabbfbdffc6c2b197ecb1f51b2ec93433b8c2532fdcc1eedc1604ebe266d3c'],
+  ['cmd2-clear',0x4aa,0x4e2,'8de3b0dc3794e655e2c8901a9daf05ea195d1895926f789597a91936b3d5c302'],
+  ['cmd3-store',0x508,0x524,'4a6fe84812efc53d8e40827d1d9841a0645d26fb8e6f9ba4680e4cff11816670'],
+  ['cmd8-flag-test',0x524,0x52a,'be91724d3dac17980a704cdafd22aada307564055bf57f3d6fbf89d9d1dbaf3e'],
+  ['cmd8-arm',0x560,0x56a,'fc27b07f3eeb7c41d3c19a8b7e06fa161e233ceec8c1e167c5e60cea12ecad8b'],
+  ['cmd9-flag-test-and-block',0x52a,0x536,'eb6b24bc397e7b720eef8bf6143c986bb0b1dac9e19964bef134d6f54a06d721'],
+  ['boot-state-memset',0xa2e,0xa3a,'2e2eb50b9434e6cb336ed5a54d3788dc038322e20c22cc1e51996d9664066977'],
+  ['boot-arm',0xa98,0xaa6,'66f74fac720450f1f4114b2960c1b793d1bb9280ff0b02378000724955a03640'],
+  ['stop-unblocks',0x86c,0x87c,'bc6d31bac3baf6fb47680477eed95fb21f8285345de6ba9743fb3f282f9ef3de'],
+  ['stop-active-gate',0x87c,0x886,'3e42e43dc6c42e09a84952bfb26d08a78a9038e2e5453e7b3f400c60758b965e'],
+  ['sleep-arm',0x96a,0x976,'007d0310ba3b4082e2cf27d84973deccdb7b226a3dc7290406ee807942729790'],
+  ['sleep-stops-active-first',0x976,0x97e,'24fed7e1404e9f96c981869c7173cf3ffaee27568d3a40d505d5a753f7ff60da'],
+  ['sleep-stop-call',0x9e4,0x9ea,'4371e4ceb481b7cdc6cd40dc51cab9cc564ec17a8d020b9db2eb3df1bb268864'],
+  ['sleep-mode-entry',0x9be,0x9d6,'ab4fc25d66f6299385717d865c44a534ca1d2a1cbc786a25f1362447927c7cb9'],
+  ['stop-mode-not-standby',0x3384,0x33b6,'ca8a14af992090881b87d52ca49bb6f24e6aa0deee9a111b8c95b87dcdc7f53f'],
+  ['loop-inactive-to-sleep',0xb78,0xba2,'5ecbf41008efc97d623b0636d04c2ccaf747101734411bdf501e8093a23d737f'],
+  ['loop-sleep-zero-argument',0xc1e,0xc26,'b6828b02ef5c84cbac1ab3894015505b91d6fa23d2a61fc29de4042c284d32a9'],
+  ['sleep-interval-constant',0x370,0x378,'ea725c516049666eebaf14b8b0bf6f04e0ebdad3e8a9d87aca77fa01e56902a2'],
+  ['level-gates-timeout',0xafe,0xb08,'4fb74d5d4ff455e67a1db4365d93fba67319e4f5485dbddc580bb677ab8bc3d5'],
+  ['timeout-stops-link',0xb62,0xb78,'1e84978c8fbfdf7c4a5c73f406df5efab30b120b972243c75947b8283aef301f'],
+  ['start-clears-mailbox',0x168e,0x1698,'48965e1178c52df85dd50c583322eab4c77f6af5f20710364c081b572230c9e0'],
+  ['mailbox-drain',0x1764,0x17b0,'3a5a6b886ed0e0a916c11c4a20767cbc013e38d89e1cc6bd453a62ceae3335b9'],
+  ['command-dispatch',0x12a4,0x12ba,'b399e7772b1a4f7ec10e02b4757c88cf5ee5372f203ce3d7916268c12227df6c'],
+  ['cmd3-queue',0x12f8,0x1324,'7f9d5cddfdb038de5d34d374cac975fe57687ef8226544e38971b6b7fe355d36'],
+  ['cmd8-queue',0x1376,0x1386,'921dd76a4a1e517fa496c1da68b9240acc65d829a40ec48165901c0e2180f103'],
+  ['cmd9-queue',0x13ea,0x13f8,'00bac2c08f02220ef70f5b9557f92c0759eca7cb98f5ad58ac1d9bd725a7458e'],
+  ['dispatch-table',0x4704,0x472c,'4a8aa6fff13a5a9126bf25549cc18204b31e81c37fe7efe91c3bf046f0fbff63'],
+  ['reset-status-bit',0xa76,0xa8a,'0cee8dd523791a9668858361c9f1daf0b6a10c14afd7c46ed926c30d9e5811b0'],
+];
+
+// Half-open linked IROM addresses.
+export const ESP_REARM_ANCHORS = [
+  ['cmd9-sender',0x40285e68,0x40285e97,'695e0396f7c894c4278119d37c90c63560a28c146f131dbca5d113e522909313'],
+  ['cmd8-sender',0x40286274,0x402862a5,'e1333aafedd7529a4e01319dedc374c4249fdefe02edf1dcc48e40d3a1626866'],
+  ['cmd3-sender',0x402864c4,0x40286552,'1bfd1dc1b12c3d94e8a9f6b805e4be0b6144ebdbc09cd3a5074bec20e4d673e7'],
+  ['framing-retry-loop',0x40286411,0x40286438,'e50c7cd0df182a61c4071bf9ad9d5c8838cf31a42df2dc65a2dab964a70d4d43'],
+  ['cmd3-from-settings',0x4027eec4,0x4027eeff,'1df48672c2d4b79726ad169e3820d1613619479a34bb1c4196d8c4824f762bfe'],
+  ['cmd2-helper',0x4027ee20,0x4027ee77,'ce15d82023df5535a22bf26666fca8b8854fae8035059b7bc64b7f7a820154bf'],
+  ['event-ack-and-timer',0x4027d782,0x4027d796,'af573a4e82ca4ea2254146202a7a5bcd863fb52af0ce1e197a1c9f1f0c598870'],
+  ['event-counter-to-stm',0x4027d7a5,0x4027d7ba,'385dd2ec3c8337ee88142e08043858f18bad13f95d5b138163703e8039835e97'],
+  ['delivery-mask',0x4028a425,0x4028a456,'2ad3985e8bdf843895b0e8f093f13faeb924715b842389ce7301d1ca784c243f'],
+  ['delivered-schedules-rearm',0x4028a456,0x4028a498,'0667ddc993945035734142cd53c38bd95d5b16fe5cb02e568a4d4bdb876f48d2'],
+  ['delivery-timeout-without-rearm',0x4028a498,0x4028a4b2,'71da1c86f56d7b4b1795e2c7ec9f87dc6a01320c5f9b8b4dfe804c253462c3d1'],
+  ['rearm-callback',0x4028a4c8,0x4028a4f3,'3c9d36110bc7b8c005e78f002d4f19cdc76d6b69de26c4f7b6d5b4cda5424498'],
+  ['rearm-then-shutdown-timer',0x4028a4f3,0x4028a52e,'7823032e0f26e82b49ff47b5c68537ed517b852c3e47e295dddfd00cb513103e'],
+  ['shutdown-usb-gate',0x40280748,0x40280773,'0c38b5eafbfb6d29ce44ac815151ced7c9e060da8c80e20fb290651ad24ac151'],
+  ['shutdown-blocks-button',0x40280776,0x402807a1,'dba49d06389118e1f2a67acb4c310d707b7516dbdfddde620ef665bfb9bc8bbd'],
+  ['shutdown-timer-callback',0x402807a4,0x402807b3,'9a4e2e2475cc4b9b1504c3fe550ddcdeb466f0922d548f03384ffb0242802688'],
+  ['shutdown-request',0x4025b390,0x4025b3e6,'90d41f656d87b43994339313e277fa09f76e5be352493ea346019bb937429b09'],
+  ['shutdown-final-stop',0x4025b46d,0x4025b48e,'b020ef3b5b33241fd6483459f3c3782b1de966128c1dbeaa2d7a14e556f0cdd9'],
+  ['disconnect-event-stop',0x402567a8,0x402567ea,'8a7e31e5250430a07efdc7f738bc8d4dbca1d13a0d7ab7aba292603c283f1990'],
+  ['stm-init',0x402642c0,0x40264393,'2df5702f83d9e29eaebdad98ef7de3767be84aaf33e87b69d601050585c265e0'],
+  ['app-init-params-after-first-poll',0x402751e1,0x4027522c,'63b55424ff53da76847ef85a2b8f43b414e93c2e75c2bdbab509990803cd3cf6'],
+  ['reflash-reinit',0x40254e40,0x40254ece,'f55ea92d92d2dc13746296e91deb9ff83f4c7803a4884cb5cdc783fd090d0813'],
+  ['poll-scheduler',0x4027ec34,0x4027ec79,'bccbae8a4e1140606ab9a7aba4405281a3d740768a25f2b211f296719cbeaf38'],
+  ['poll-status-and-error-reset',0x402868fc,0x40286939,'16308e724c710ff728d9234cd8026b98dbd3d7fc2567af5eb8bdca6e27db64b5'],
+  ['update-mode-drops-event',0x40286aa5,0x40286ad7,'5cc1f01f96bd36c96218fd51413bc966ce9dcc0210e4b84145b6cd75c81495c6'],
+  ['connect-failure-shutdown',0x40286b91,0x40286bac,'f4ba045f6ef201be7319d4cdd3f87053c2e6339319e7eecdc0d07985d214866e'],
+  ['settings-signal-params',0x402575a4,0x402575dd,'4abcf07e02eb38a370548b4f2d18fb734aa0e81338c115b0e15c918999ef9d7c'],
+  ['update-keep-awake-first',0x4025779e,0x402577b9,'06c0bb916327e16e30cbb04e70618b432f58e4ecb915e2b0b7c95a047a8898f0'],
+  ['update-keep-awake-renewal',0x402577f4,0x4025782b,'5229c57fa51f4422e37eea76469da7ac12b2c61269b2e3b659614d797f3bc38a'],
+  ['data-ready-callback',0x40254ed0,0x40254ee4,'98de6323203b57f3a9d15d1b8d4256a6d5892f34c153dda24095a8c64f580380'],
+];
+
+// Complete direct CALL0 sites per target; any extra or missing site fails.
+export const ESP_CALLERS = [
+  ['framing', 0x402862b4, [0x40285e78,0x40285f09,0x40285f92,0x4028607e,0x402860b8,0x4028613f,
+    0x40286284,0x402864af,0x40286527,0x402865a7]],
+  ['CMD8 sender', 0x40286274, [0x4028a4d8]],
+  ['CMD9 sender', 0x40285e68, [0x40280792]],
+  ['CMD3 sender', 0x402864c4, [0x4027eeef]],
+  ['CMD3 settings wrapper', 0x4027eec4, [0x40254e94,0x402575da,0x40275224,0x40286b97]],
+  ['CMD4 sender', 0x40286110, [0x402567de,0x402577aa,0x4025781e,0x4025b482]],
+  ['CMD5 sender', 0x40286094, [0x40254e5b,0x4026430d,0x40264b0d]],
+  ['shutdown helper', 0x40280748, [0x4025762a,0x40257677,0x402585e5,0x4027d623,0x402807a9,0x40280839,0x40286b9d]],
+];
+
+// [L32R site, literal address, value]: callbacks reached through timers or a registered handler.
+export const ESP_LITERALS = [
+  [0x4027d787, 0x4027d68c, 0x4028a3ec], // event -> repeating delivery timer
+  [0x4028a472, 0x4028a3e8, 0x4028a4c8], // delivered -> one-shot CMD8 callback
+  [0x4028a513, 0x4028a4c4, 0x402807a4], // CMD8 callback -> shutdown timer
+  [0x4027ec56, 0x4027ec30, 0x402868c0], // status poll timer
+  [0x402642ef, 0x402642ac, 0x40254ed0], // data-ready handler
+];
+const ESP_LOGS = [[0x40286270, 'BTN press ack'], [0x40285e64, 'blocked button processing'],
+  [0x40280740, 'usb on - no shutdown']];
+
+// Every aligned word that can load the state base; all users were reviewed for +0x40/+0x41.
+export const STATE_LITERALS = [0x36c,0x3dc,0x400,0x41c,0x460,0x480,0x578,0x61c,0x774,0x85c,0x8b0,0xa00,0xc34];
+
+const sha = data => createHash('sha256').update(data).digest('hex');
+const hex = n => '0x' + n.toString(16).toUpperCase();
+const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+export function alignedWords(image, value) {
+  const found = [];
+  for (let at = 0; at + 4 <= image.length; at += 4) if (image.readUInt32LE(at) === value) found.push(at);
+  return found;
+}
+
+// Scans every byte position, because Xtensa code is not aligned. Indirect calls are not covered.
+export function directCallers(image, target, segments = [[0, IROM_BYTES, IROM], [IROM_BYTES, image.length, IRAM]]) {
+  const found = [];
+  for (const [start, end, base] of segments)
+    for (let at = start; at + 3 <= end; at++) {
+      if ((image[at] & 0x3f) !== 5) continue;
+      const pc = base + at - start;
+      if (call0Target(image.subarray(at, at + 3), pc) === target) found.push(pc);
+    }
+  return found;
+}
+
+export function audit(stm, esp) {
+  if (!Buffer.isBuffer(stm) || stm.length !== 18592 || sha(stm) !== STM_SHA256)
+    throw new Error('Unexpected STM32 image: exact factory RC image required');
+  if (!Buffer.isBuffer(esp) || esp.length !== 571408 || sha(esp) !== ESP_SHA256)
+    throw new Error('Unexpected ESP image: exact stock RC image required');
+  const stmRanges = verifyRanges(stm, STM_REARM_ANCHORS);
+  const espRanges = verifyRanges(esp, ESP_REARM_ANCHORS.map(([label, start, end, digest]) =>
+    [label, start - IROM, end - IROM, digest]));
+  if (!same(alignedWords(stm, STATE), STATE_LITERALS)) throw new Error('State-base literal set disagrees');
+  if (stm.readUInt32LE(0x4704 + 8 * 4) !== 0x08001376 || stm.readUInt32LE(0x4704 + 9 * 4) !== 0x080013ea)
+    throw new Error('CMD8/CMD9 dispatch entries disagree');
+  for (const [label, target, callers] of ESP_CALLERS) {
+    if (!same(directCallers(esp, target), callers)) throw new Error('Direct caller set disagrees: ' + label);
+    if (label.endsWith('sender') && alignedWords(esp, target).length) throw new Error('Unexpected pointer to ' + label);
+  }
+  for (const [pc, literal, value] of ESP_LITERALS)
+    if (l32rAddress(esp.subarray(pc - IROM, pc - IROM + 3), pc) !== literal ||
+        esp.readUInt32LE(literal - IROM) !== value) throw new Error('Callback literal disagrees at ' + hex(pc));
+  for (const [literal, text] of ESP_LOGS) {
+    const at = esp.readUInt32LE(literal - IROM) - IROM;
+    if (at < 0 || esp.toString('latin1', at, at + text.length + 1) !== text + '\0') throw new Error('Log label disagrees: ' + text);
+  }
+  return {
+    images: {stm: STM_SHA256, esp: ESP_SHA256},
+    verified: {stmRanges, espRanges, callerSets: ESP_CALLERS.length, callbackLiterals: ESP_LITERALS.length},
+    gate: {
+      armedFlag: 'state+0x40', blockedFlag: 'state+0x41', check: '0x628-0x63E', scope: 'PC15 only; PB3 and PB6 are not gated',
+      disarmedAt: '0x6B4 when any PC15 event is finalized',
+      armedAt: {boot: '0xAA4', cmd8: '0x566', sleepEntry: '0x970'},
+      blockedAt: '0x534 (CMD9)', unblockedAt: {teardown: '0x874', boot: 'memset at 0xA36'},
+      cmd2ClearRearms: false, cmd8Unblocks: false, teardownAloneRearms: false,
+    },
+    thresholds: {writers: ['CMD3 at 0x51C/0x522', 'boot memset at 0xA36'],
+      sleep: 'PWR_CR bits 0-1 cleared, bit 0 set: Stop, not Standby', survivesSleep: 'follows from Stop RAM retention; not measured'},
+    stockHost: {
+      cmd8: 'one path: event, CMD2 clear, delivery confirmed, 1000 ms timer, CMD8, CMD2 without clear',
+      cmd8DependsOnDelivery: true,
+      cmd9: 'one path: non-USB shutdown helper, after CMD2 and an RTC register write, before the final CMD4(0)',
+      cmd3: ['app init after the first poll', 'after STM32 reflash', 'settings signal bit 2', 'connection-failure shutdown'],
+      cmd3AfterCommsErrorReset: 'no direct call found',
+    },
+    limitations: ['static review; no live timing or physical button mapping',
+      'direct calls and aligned pointers only; computed indirect calls are not excluded'],
+    deviceAccessed: false,
+  };
+}
+
+// Pure review model of the PC15 gate. Ticks are nonzero uint32 values; link assumed active.
+const nominal = delta => Math.floor((Math.imul(delta, 1000) >>> 0) / 289);
+const uint = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
+
+export function bootGate() {
+  return {armed: true, blocked: false, pressStart: 0, releasedAt: 0, count: 0, status: 0, windowMs: 0, longMs: 0};
+}
+
+export function applyGate(state, op, {windowMs, longMs} = {}) {
+  switch (op) {
+    case 'boot': return bootGate();
+    case 'cmd2-clear': return {...state, status: state.status & 1};
+    case 'cmd3':
+      if (!uint(windowMs, 0xffff) || !uint(longMs, 0xffff)) throw new TypeError('Expected uint16 thresholds');
+      return {...state, windowMs, longMs};
+    case 'cmd8': return {...state, armed: true};
+    case 'cmd9': return {...state, blocked: true};
+    case 'teardown': return {...state, blocked: false, pressStart: 0};
+    case 'sleep': return {...state, armed: true, blocked: false, pressStart: 0};
+    default: throw new TypeError('Unknown gate operation');
+  }
+}
+
+export function pollGate(state, {low, tick}) {
+  if (typeof low !== 'boolean' || !uint(tick, 0xffffffff) || tick === 0) throw new TypeError('Expected boolean level and nonzero uint32 tick');
+  const next = {...state};
+  if (next.blocked || !next.armed) return next;
+  const finalize = flag => Object.assign(next, {status: next.status | flag, armed: false, releasedAt: 0, count: 0});
+  if (low && next.pressStart === 0) return Object.assign(next, {pressStart: tick});
+  if (!low && next.pressStart !== 0) {
+    const duration = nominal(tick - next.pressStart);
+    Object.assign(next, {count: next.count + 1, releasedAt: tick, pressStart: 0});
+    if (duration > next.longMs) return finalize(2);
+  }
+  // Also reached while a later press is still held: pressStart then survives finalization.
+  if (next.releasedAt !== 0 && nominal(tick - next.releasedAt) > next.windowMs && next.count > 0)
+    return finalize(next.count === 1 ? 4 : next.count === 2 ? 8 : 16);
+  return next;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    if (process.argv.length !== 4) throw new Error('Usage: node stm32_rearm_audit.mjs PRIVATE_LOCAL_SENSOR_BTN_BIN PRIVATE_LOCAL_ESP_BIN');
+    console.log(JSON.stringify(audit(readFileSync(process.argv[2]), readFileSync(process.argv[3])), null, 2));
+  } catch (error) {
+    console.error('STOP:', error.message);
+    process.exitCode = 2;
+  }
+}

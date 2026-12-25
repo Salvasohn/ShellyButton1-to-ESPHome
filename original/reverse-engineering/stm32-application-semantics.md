@@ -17,7 +17,8 @@ Offsets starting `0x402` are ESP linked addresses; other code addresses are STM3
 | CMD2 patterns, CMD3 timing | [stm32_patterns_audit.mjs](stm32_patterns_audit.mjs) | 18 | 3 |
 | CMD4 keep-awake, CMD6 | [stm32_power_cmd_audit.mjs](stm32_power_cmd_audit.mjs) | 14 STM + 8 ESP | 4 |
 | Stock event consumer | [esp_event_consumer_audit.mjs](esp_event_consumer_audit.mjs) | 9 | 3 |
-| Event lifecycle model | [stm32_event_lifecycle_model.mjs](stm32_event_lifecycle_model.mjs) | 29 + 6 RAM literals | 12 |
+| PC15 gate, CMD8/CMD9, stock sequence | [stm32_rearm_audit.mjs](stm32_rearm_audit.mjs) | 34 STM + 30 ESP, 8 caller sets | 8 |
+| Event lifecycle model | [stm32_event_lifecycle_model.mjs](stm32_event_lifecycle_model.mjs) | 33 + 6 RAM literals | 16 |
 
 An audit verifies that hash-bound instruction ranges are unchanged and that pure models behave as written. It does **not** prove that the interpretation of those instructions is correct. Ranges are not necessarily distinct between audits.
 
@@ -27,6 +28,7 @@ node original/reverse-engineering/stm32_patterns_audit.mjs <sensor-btn.bin> <wif
 node original/reverse-engineering/stm32_power_cmd_audit.mjs <sensor-btn.bin> <wifi-button2.bin>
 node original/reverse-engineering/esp_event_consumer_audit.mjs <wifi-button2.bin>
 node original/reverse-engineering/stm32_event_lifecycle_model.mjs <sensor-btn.bin>
+node original/reverse-engineering/stm32_rearm_audit.mjs <sensor-btn.bin> <wifi-button2.bin>
 ```
 
 Extract `sensor-btn.bin` with [stm32_firmware_extract.py](stm32_firmware_extract.py) (`--output`).
@@ -110,7 +112,7 @@ Consequences:
 
 ## Event lifecycle: review findings
 
-An independent disassembly review produced the findings below. The [lifecycle model](stm32_event_lifecycle_model.mjs) reproduces the CMD1 cache, CMD2 queueing and clear, pass order, start and stop behaviour as a pure host model with hash-bound anchors. Findings about PB3 latching, the long-press decision, PC15 gating, RTC reason restore, boot-time thresholds, debounce and interrupt masking are **not modelled and not yet hash-anchored**. The model is for review only: it does not emit events or change the runtime gates.
+An independent disassembly review produced the findings below. The [lifecycle model](stm32_event_lifecycle_model.mjs) reproduces the CMD1 cache, CMD2 queueing and clear, pass order, start and stop behaviour and the PC15 gate as a pure host model with hash-bound anchors. Findings about PB3 latching, the long-press decision, RTC reason restore, boot-time thresholds, debounce and interrupt masking are **not modelled and not yet hash-anchored**. The model is for review only: it does not emit events or change the runtime gates.
 
 Additional model details: a start while already active only adds the reason flag; during a fresh start the link is enabled after the cache is zeroed and before it is rebuilt, so a read in that window gets an invalid all-zero reply; the pass that stops the link still samples the inputs.
 
@@ -125,6 +127,31 @@ Additional model details: a start while already active only adds the reason flag
 - Reason flags can be restored from an RTC backup register at start, so reasons cleared by CMD2 may reappear after an MCU reset.
 - Press thresholds are zero after boot until CMD3 arrives.
 - No software debounce exists in the PC15 and PB3 paths.
+
+## PC15 input gate, CMD8 and CMD9
+
+PC15 is sampled only while `state+0x41 == 0` and `state+0x40 != 0` (0x628–0x63E). PB3 and PB6 are not gated.
+
+| Event | Effect |
+| --- | --- |
+| any finalized PC15 event | clears `state+0x40`: further PC15 input is ignored (0x6B4) |
+| boot, CMD8, sleep entry | set `state+0x40` again (0xAA4, 0x560–0x566, 0x970) |
+| CMD9 | sets `state+0x41`: PC15 muted (0x52A–0x534) |
+| teardown or boot | clears the CMD9 mute; CMD8 does not |
+| teardown alone, CMD2 clear | do not re-arm |
+
+While PB6 is high there is no timeout teardown, so without CMD8 only one PC15 event is delivered. A press held while a sequence finalizes and released while disarmed can produce a stale long event after CMD8. Presses made while disarmed are lost.
+
+## Stock host sequence
+
+Direct calls in the stock ESP application; computed indirect calls were not traced.
+
+- **Startup:** CMD5, CMD7 (read), CMD1, CMD6, CMD2, then CMD3 (0x40275224), CMD2.
+- **CMD8:** one path after an event: CMD2 clear, a delivery step (100 ms and 1000 ms timers), then CMD8 (0x4028A4D8) and a CMD2 without clear. The delivery-timeout branch does not send it, and its result is ignored. That the delivery flag means "delivered" is an interpretation.
+- **CMD9:** one path in the non-USB shutdown helper (0x40280792), followed later by CMD4 with 0.
+- **CMD3 again:** after an STM reflash, on a settings signal and on connection-failure shutdown. No direct resend was found after the communication-error STM reset.
+
+CMD3 thresholds are written only by CMD3 and the boot memset. Sleep uses Stop mode, so they survive it if Stop retains RAM. With zero thresholds, short presses are reported as long.
 
 ## Stock ESP event handling
 
