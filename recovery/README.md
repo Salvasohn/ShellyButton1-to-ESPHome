@@ -15,6 +15,8 @@ The stock ESP8266 uses Mongoose OS and rBoot with two application/filesystem loc
 
 The [read-only acquisition and verification plan](backup/README.md) specifies two independent exact 2 MiB readbacks, offline comparison and local private storage. No physical access or actual backup has been demonstrated.
 
+The [serial trial runbook](serial-trial-runbook.md) covers an opened, backed-up unit.
+
 The stock firmware ZIP alone is not a device backup. It does not contain current configuration, credentials or every flash sector. [Stock filesystem migration analysis](stock-fs-migration.md) proves that a nonzero independent user_flags word triggers the handler when invoked; file copying skips existing destinations and the stock config writer erases sector 7 but writes only 84 bytes. Preserve both personalized filesystems and the full config sector before considering hardware work.
 
 ## Reference candidate

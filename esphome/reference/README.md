@@ -1,6 +1,6 @@
 # Reference ESPHome application
 
-> **Source-only diagnostics. Never upload these builds to a stock SHBTN-2 as-is.** They establish buildability and testable driver behavior, not hardware compatibility.
+> **Diagnostics only. Never upload these builds to a stock SHBTN-2 as-is** (the lab image only follows its runbook). They establish buildability and testable driver behavior, not hardware compatibility.
 
 ## Configurations
 
@@ -10,6 +10,7 @@
 | [diagnostic_gpio_gen1ota.yaml](diagnostic_gpio_gen1ota.yaml) | Passive GPIO diagnostic with build-only SHBTN-2 rBoot layout; no OTA receiver or confirmation. |
 | [diagnostic_stm32_spi.yaml](diagnostic_stm32_spi.yaml) | Manual restricted SPI probe, no OTA. |
 | [diagnostic_stm32_spi_gen1ota.yaml](diagnostic_stm32_spi_gen1ota.yaml) | Combined rBoot/SPI diagnostic, protected fallback AP and read-only boot config display; no OTA receiver or confirmation. |
+| [lab_serial_first_boot.yaml](lab_serial_first_boot.yaml) | First serial trial on an opened, backed-up unit: access point, web page, OTA, manual STM32 reads. See the [runbook](../../recovery/serial-trial-runbook.md). |
 | [legacy_direct_gpio.yaml](legacy_direct_gpio.yaml) | Historical application concept (synthetic GPIO schema check only); incorrect assumptions must not be used on stock hardware. |
 
 ## Build locally (no upload)

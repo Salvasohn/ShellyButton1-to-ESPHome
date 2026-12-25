@@ -1,0 +1,44 @@
+# First serial trial: runbook
+
+For an opened unit with the [verified header](../hardware/board-inspection.md). Image: [`lab_serial_first_boot.yaml`](../esphome/reference/lab_serial_first_boot.yaml). **Each write needs the owner's explicit approval.** Nothing below has been executed on hardware yet.
+
+## Preconditions
+
+- Two identical 2 MiB backups exist, one of them on a second medium.
+- Stable wiring (pads 1, 2, 6; pad 5 through a resistor to GND for download mode) and USB power on the button. On USB the unit stayed powered through several minutes of flash reads without any application traffic.
+
+## Effect
+
+The image is a plain ESPHome layout. Writing it at `0x0` replaces rBoot and the start of slot 0. Stock OTA and the stock app stop working until the backup is restored. The SDK may rewrite its parameter sectors at the end of flash.
+
+## Write
+
+Enter download mode (pad 5 low, apply power), then:
+
+```powershell
+python -m esptool --chip esp8266 --port COM4 --baud 115200 --before no-reset --after no-reset-stub write-flash 0x0 shelly-button1-lab.bin
+```
+
+`esptool` compares a digest after writing. On any error stay in download mode and repeat; do not restart the unit.
+
+## Check
+
+1. Release pad 5, disconnect and reconnect power.
+2. Serial monitor at 115200 shows the ESPHome log.
+3. Join `Shelly-Button1-Lab`, open `http://192.168.4.1`.
+4. Press CMD5 (expected `STM version=8`), then CMD1. Both only read.
+
+Stop and restore if: no log, repeated resets, the unit loses power while on USB, or it gets warm.
+
+## Restore
+
+Download mode, then write the backup back. With unstable wiring use the sixteen 128 KiB parts, which can be retried one by one:
+
+```powershell
+for ($o = 0; $o -lt 0x200000; $o += 0x20000) {
+  $part = "C:\ShellyBackup\part-a-{0:x6}.bin" -f $o
+  do { python -m esptool --chip esp8266 --port COM4 --baud 115200 --before no-reset --after no-reset-stub write-flash --flash-mode keep --flash-freq keep --flash-size keep $o $part } while ($LASTEXITCODE -ne 0)
+}
+```
+
+Stop with Ctrl+C if a part keeps failing, fix the wiring and run it again. The ROM download mode does not depend on flash content.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 00.00.20 — 2026-12-25
+
+- Add the first serial trial image configuration (access point, web page, OTA, manual read-only STM32 probe), its runbook with restore, and a CI build. Built offline; not written to any device.
+
 ## 00.00.19 — 2026-12-25
 
 - Record owner-performed serial download mode, the verified header assignment, two identical full backups and the match of bootloader and running application with the archived RC. No firmware write.
