@@ -1,6 +1,6 @@
 # First serial trial: runbook
 
-For an opened unit with the [verified header](../hardware/board-inspection.md). Image: [`lab_serial_first_boot.yaml`](../esphome/reference/lab_serial_first_boot.yaml). **Each write needs the owner's explicit approval.** Nothing below has been executed on hardware yet.
+For an opened unit with the [verified header](../hardware/board-inspection.md). Image: [`lab_serial_first_boot.yaml`](../esphome/reference/lab_serial_first_boot.yaml). **Each write needs the owner's explicit approval.** Restore has not been executed on hardware yet.
 
 ## Preconditions
 
@@ -42,3 +42,11 @@ for ($o = 0; $o -lt 0x200000; $o += 0x20000) {
 ```
 
 Stop with Ctrl+C if a part keeps failing, fix the wiring and run it again. The ROM download mode does not depend on flash content.
+
+## Trial results (owner)
+
+### 2026-12-26, first write
+
+- Writing the image succeeded. ESPHome 2026.12.2 booted, `setup()` completed, the access point appeared and accepted the password; a client received a DHCP lease.
+- On battery the LEDs blinked blue for about 60 s; the image sends nothing to the STM32.
+- `http://192.168.4.1` did not load from a phone with mobile data off. The cause is open. The DEBUG log is silent after setup by design (sensor values log at VERBOSE), so it does not show whether the loop keeps running; the image now logs a liveness line every 3 s.

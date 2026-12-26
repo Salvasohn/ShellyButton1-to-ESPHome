@@ -1,5 +1,9 @@
 # Changelog
 
+## 00.00.21 — 2026-12-26
+
+- Record the owner's first ESPHome boot on hardware and add a liveness log line to the lab image for the unresolved web page problem.
+
 ## 00.00.20 — 2026-12-25
 
 - Add the first serial trial image configuration (access point, web page, OTA, manual read-only STM32 probe), its runbook with restore, and a CI build. Built offline; not written to any device.

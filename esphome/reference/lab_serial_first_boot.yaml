@@ -71,3 +71,11 @@ button:
     on_press:
       - lambda: |-
           id(stm_status).publish_state(id(stm_probe).read_status());
+
+# Liveness line for serial debugging: proves the loop runs and shows AP clients.
+interval:
+  - interval: 3s
+    then:
+      - lambda: |-
+          ESP_LOGI("alive", "uptime=%us heap=%u stations=%u", (unsigned) (millis() / 1000),
+                   (unsigned) ESP.getFreeHeap(), (unsigned) wifi_softap_get_station_num());
