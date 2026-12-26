@@ -1,0 +1,172 @@
+# SHBTN-2 (Shelly Button1) application: the only file needed in ESPHome.
+# The components are fetched from the pinned tag of the project repository.
+# NOT a stock OTA image: for an opened unit with a full flash backup.
+# Behaviour beyond CMD5/CMD1 is not yet verified on hardware.
+esphome:
+  name: shelly-button1
+  friendly_name: "Shelly Button1"
+
+esp8266:
+  board: esp_wroom_02
+  board_flash_mode: dio
+
+external_components:
+  - source:
+      type: git
+      url: https://github.com/Salvasohn/ShellyButton1-to-ESPHome
+      ref: "00.00.26"
+      path: esphome/reference/components
+    components: [shbtn2_stm32, shbtn2_button]
+
+logger:
+  level: DEBUG
+  baud_rate: 115200
+
+api:
+  encryption:
+    key: !secret shelly_button1_api_key
+  reboot_timeout: 0s
+
+# Never entered (no durations). Only tells Home Assistant that the device is
+# expected to be offline, so entities keep their last state.
+deep_sleep:
+
+ota:
+  - platform: esphome
+    password: !secret shelly_button1_ota_password
+    on_begin:
+      - lambda: id(button_app).hold_awake(true);
+    # Renew before the reboot that copies the new image.
+    on_end:
+      - lambda: id(button_app).hold_awake(true);
+    on_error:
+      - lambda: id(button_app).hold_awake(false);
+    on_abort:
+      - lambda: id(button_app).hold_awake(false);
+  - platform: web_server
+    on_begin:
+      - lambda: id(button_app).hold_awake(true);
+    # Renew before the reboot that copies the new image.
+    on_end:
+      - lambda: id(button_app).hold_awake(true);
+    on_error:
+      - lambda: id(button_app).hold_awake(false);
+    on_abort:
+      - lambda: id(button_app).hold_awake(false);
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  fast_connect: true
+  reboot_timeout: 0s
+  ap:
+    ap_timeout: 20s
+    ssid: "Shelly-Button1-Setup"
+    password: !secret shelly_button1_fallback_password
+
+# Home Wi-Fi can be entered over UART (esphome/tools/improv_wifi.py).
+improv_serial:
+
+web_server:
+  port: 80
+  version: 3
+  local: true
+  auth:
+    username: admin
+    password: !secret shelly_button1_ota_password
+
+shbtn2_button:
+  id: button_app
+  event_id: button_event
+  external_power_id: external_power
+  status_value_id: status_value
+  version_id: stm_version
+  status_id: stm_status
+  wake_reason_id: wake_reason
+  last_event_id: last_event
+  # Press timing sent to the STM32, and battery behaviour.
+  multipress: 600ms
+  longpress: 800ms
+  idle_off: 10s
+  max_awake: 60s
+
+event:
+  - platform: template
+    name: "Button"
+    id: button_event
+    device_class: button
+    event_types: [single, double, triple, long, button2, wake]
+
+binary_sensor:
+  - platform: template
+    name: "External power"
+    id: external_power
+    device_class: plug
+
+sensor:
+  - platform: template
+    name: "STM32 measurement (raw)"
+    id: status_value
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: wifi_signal
+    name: "WiFi signal"
+    update_interval: 10s
+  - platform: uptime
+    name: "Uptime"
+    update_interval: 10s
+
+text_sensor:
+  - platform: template
+    name: "Wake reason"
+    id: wake_reason
+  - platform: template
+    name: "Last press"
+    id: last_event
+  - platform: template
+    name: "STM32 status (raw)"
+    id: stm_status
+    entity_category: diagnostic
+  - platform: template
+    name: "STM32 version"
+    id: stm_version
+    entity_category: diagnostic
+  - platform: wifi_info
+    ip_address:
+      name: "IP address"
+  - platform: version
+    name: "ESPHome version"
+
+button:
+  - platform: restart
+    name: "Restart"
+
+# STM32 LED pattern outputs. Colours per output are not yet known.
+number:
+  - platform: template
+    name: "LED output 1 mode"
+    min_value: 0
+    max_value: 6
+    step: 1
+    optimistic: true
+    entity_category: config
+    set_action:
+      - lambda: id(button_app).set_led(0, (uint8_t) x);
+  - platform: template
+    name: "LED output 2 mode"
+    min_value: 0
+    max_value: 6
+    step: 1
+    optimistic: true
+    entity_category: config
+    set_action:
+      - lambda: id(button_app).set_led(1, (uint8_t) x);
+  - platform: template
+    name: "LED output 3 mode"
+    min_value: 0
+    max_value: 6
+    step: 1
+    optimistic: true
+    entity_category: config
+    set_action:
+      - lambda: id(button_app).set_led(2, (uint8_t) x);

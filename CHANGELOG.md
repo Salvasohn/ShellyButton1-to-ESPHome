@@ -1,5 +1,9 @@
 # Changelog
 
+## 00.00.27 — 2026-12-26
+
+- Add a single-file configuration that loads the components from the 00.00.26 tag; built from an empty directory.
+
 ## 00.00.26 — 2026-12-26
 
 - Add the Home Assistant application (`shbtn2_button`, `shelly_button1.yaml`), session support for power-off, LED patterns and OTA keep-awake, and the list of incompletely reverse-engineered features. Power and event logic reviewed by a second agent; not yet run on hardware.

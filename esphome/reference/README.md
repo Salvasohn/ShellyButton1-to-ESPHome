@@ -11,6 +11,7 @@
 | [diagnostic_stm32_spi.yaml](diagnostic_stm32_spi.yaml) | Manual restricted SPI probe, no OTA. |
 | [diagnostic_stm32_spi_gen1ota.yaml](diagnostic_stm32_spi_gen1ota.yaml) | Combined rBoot/SPI diagnostic, protected fallback AP and read-only boot config display; no OTA receiver or confirmation. |
 | [shelly_button1.yaml](shelly_button1.yaml) | **Application** with Home Assistant entities, [shbtn2_button](components/shbtn2_button/) component. Built and host-tested; not yet verified on hardware. |
+| [shelly_button1_standalone.yaml](shelly_button1_standalone.yaml) | The application as a **single file** for an ESPHome installation: components come from a pinned tag of this repository (credentials needed while it is private). |
 | [lab_serial_first_boot.yaml](lab_serial_first_boot.yaml) | First serial trial on an opened, backed-up unit: access point, web page, OTA, manual STM32 reads. See the [runbook](../../recovery/serial-trial-runbook.md). |
 | [legacy_direct_gpio.yaml](legacy_direct_gpio.yaml) | Historical application concept (synthetic GPIO schema check only); incorrect assumptions must not be used on stock hardware. |
 
