@@ -62,4 +62,11 @@ With the unit running normally (pad 5 free) and no other program on the port, ru
 - HTTP over the device's own access point still fails; cause open.
 - CMD5 returned version 8 and CMD1 returned `02 00 20 03 6C`, both with valid ACK and checksum, repeatedly. This confirms SPI on GPIO12-15 and the frame format on hardware.
 - Reading of CMD1 per the [static analysis](../original/reverse-engineering/stm32-application-semantics.md): byte 0 `0x02` is the long-press flag (expected for any press while no CMD3 thresholds have been sent: inference), bit 0 (PB6) clear; byte 2 `0x20` is the initial-start reason; bytes 3-4 are a scaled ADC value (`0x036C`, unit unknown). The value did not change across further presses with no CMD2 clear.
-- Whether USB power was connected during these reads is to be confirmed; it matters for the meaning of PB6 and for the power-hold behaviour.
+- These reads were on battery only, consistent with byte 0 bit 0 (PB6) clear. A later read returned `03 00 20 02 E5` (bit 0 set); whether USB was connected then was not reported.
+
+### 2026-12-26, power-off test on battery (owner)
+
+- Adapter wires removed, no USB, nothing pressed: the first read after start was `00 00 20 03 91` (no flags, no external power).
+- The web log stopped at uptime 178 s and the page no longer responded. A later page load showed a new boot (version had to be read again, `00 00 20 03 87`). How that boot was triggered is to be confirmed.
+- This matches the predicted default keep-awake of 180 with no CMD4 (about three minutes), and supports PA1 controlling the ESP supply (observed behaviour; the net has not been measured).
+- Unexplained: an earlier run stayed up for more than 70 min on battery with the adapter wires attached. Do not rely on automatic power-off while wires are connected.

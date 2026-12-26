@@ -1,5 +1,9 @@
 # Changelog
 
+## 00.00.25 — 2026-12-26
+
+- Record the battery power-off observation (about 3 min without CMD4) and the open exception with adapter wires attached.
+
 ## 00.00.24 — 2026-12-26
 
 - Record the first successful STM32 communication from ESPHome on hardware (CMD5, CMD1) and the working web page on the home network.
