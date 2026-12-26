@@ -2,9 +2,21 @@
 # Plain ESPHome layout for an opened unit with a full flash backup; see
 # recovery/serial-trial-runbook.md. Behaviour beyond CMD5/CMD1 comes from static
 # analysis and is not yet verified on hardware.
+substitutions:
+  # Version tag of the project repository.
+  firmware_version: "00.00.31"
+
 esphome:
   name: shelly-button-1
   friendly_name: "Shelly Button 1"
+  project:
+    name: salvasohn.shelly-button-1
+    version: ${firmware_version}
+  on_boot:
+    then:
+      - text_sensor.template.publish:
+          id: version_text
+          state: ${firmware_version}
 
 esp8266:
   board: esp_wroom_02
@@ -32,28 +44,15 @@ deep_sleep:
 ota:
   - platform: esphome
     password: !secret ota_password
-    on_begin:
-      - lambda: id(button_app).hold_awake(true);
-    # Renew before the reboot that copies the new image.
-    on_end:
-      - lambda: id(button_app).hold_awake(true);
-    on_error:
-      - lambda: id(button_app).hold_awake(false);
-    on_abort:
-      - lambda: id(button_app).hold_awake(false);
   - platform: web_server
-    on_begin:
-      - lambda: id(button_app).hold_awake(true);
-    # Renew before the reboot that copies the new image.
-    on_end:
-      - lambda: id(button_app).hold_awake(true);
-    on_error:
-      - lambda: id(button_app).hold_awake(false);
-    on_abort:
-      - lambda: id(button_app).hold_awake(false);
 
 wifi:
   fast_connect: true
+  # A fixed address skips DHCP on every wake. Reserve it in the router.
+  manual_ip:
+    static_ip: !secret wifi_static_ip
+    gateway: !secret wifi_gateway
+    subnet: !secret wifi_subnet
   reboot_timeout: 0s
   ap:
     ap_timeout: 20s
@@ -90,7 +89,7 @@ event:
     name: "Button"
     id: button_event
     device_class: button
-    event_types: [single, double, triple, long, button2]
+    event_types: [single, double, triple, long]
 
 binary_sensor:
   - platform: template
@@ -134,10 +133,7 @@ text_sensor:
   - platform: wifi_info
     ip_address:
       name: "IP address"
-  - platform: version
+  - platform: template
     name: "ESPHome version"
-
-button:
-  - platform: restart
-    name: "Restart"
+    id: version_text
     entity_category: diagnostic

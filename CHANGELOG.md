@@ -1,5 +1,12 @@
 # Changelog
 
+## 00.00.31 — 2026-12-26
+
+- Owner observation: 00.00.30 ended the restart loop on battery.
+- Show the project version tag in Home Assistant; remove the restart button and the `button2` event.
+- Handle OTA hold-awake inside the component instead of YAML hooks.
+- Faster delivery: static IP from three new secrets, shorter wait after Home Assistant subscribes. Effect not measured.
+
 ## 00.00.30 — 2026-12-26
 
 - Countermeasures for the restart about every 14 s on battery: keep GPIO16 an input, switch Wi-Fi off before CMD4(0), stay off the bus afterwards, retry after 5 s. Static analysis points to a reset of the STM32 after power-off; cause unproven, not verified on hardware.

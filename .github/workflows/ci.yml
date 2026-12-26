@@ -31,6 +31,11 @@ jobs:
           python -m unittest discover -s original/reverse-engineering/tests -v
       - name: Node.js synthetic binary evidence tests
         run: node --test original/reverse-engineering/tests/*.mjs
+      - name: Application version matches VERSION
+        run: |
+          for f in esphome/reference/shelly_button1*.yaml; do
+            grep -q "firmware_version: \"$(cat VERSION)\"" "$f"
+          done
       - name: C++ host tests (no GPIO hardware)
         shell: bash
         run: |
@@ -86,6 +91,9 @@ jobs:
           api_encryption_key: "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
           ota_password: "ci-only-not-a-real-password"
           fallback_ap_password: "CI_DIAG_ONLY_12345"
+          wifi_static_ip: "192.0.2.50"
+          wifi_gateway: "192.0.2.1"
+          wifi_subnet: "255.255.255.0"
           shelly_button1_button_gpio: "GPIO5"
           shelly_button1_led_red_gpio: "GPIO12"
           shelly_button1_led_green_gpio: "GPIO13"

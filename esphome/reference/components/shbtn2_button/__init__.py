@@ -1,10 +1,10 @@
 """SHBTN-2 application component: STM32 session to Home Assistant entities."""
 import esphome.codegen as cg
 import esphome.config_validation as cv
-from esphome.components import binary_sensor, event, sensor, text_sensor
+from esphome.components import binary_sensor, event, ota, sensor, text_sensor
 from esphome.const import CONF_ID
 
-DEPENDENCIES = ["esp8266", "api"]
+DEPENDENCIES = ["esp8266", "api", "ota"]
 AUTO_LOAD = ["shbtn2_stm32"]
 
 ns = cg.esphome_ns.namespace("shbtn2_button")
@@ -37,6 +37,7 @@ CONFIG_SCHEMA = cv.All(
 async def to_code(config):
     var = cg.new_Pvariable(config[CONF_ID])
     await cg.register_component(var, config)
+    ota.request_ota_state_listeners()  # Stay powered during updates.
     for key in ENTITIES:
         cg.add(getattr(var, "set_" + key[:-3])(await cg.get_variable(config[key])))
     cg.add(var.set_timings(*(config[key].total_milliseconds for key in TIMINGS)))

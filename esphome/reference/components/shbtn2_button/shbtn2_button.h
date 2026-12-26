@@ -9,6 +9,7 @@
 #include "esphome/components/shbtn2_stm32/shbtn2_stm32.h"
 #include "esphome/components/shbtn2_stm32/shbtn2_stm32_session.h"
 #include "esphome/components/text_sensor/text_sensor.h"
+#include "esphome/components/ota/ota_backend.h"
 #include "esphome/core/component.h"
 #include "shbtn2_power.h"
 
@@ -38,7 +39,7 @@ class LazyBus final : public proto::ByteBus {
   bool open_{false};
 };
 
-class Shbtn2Button : public Component {
+class Shbtn2Button : public Component, public ota::OTAGlobalStateListener {
  public:
   void set_event(event::Event *v) { event_ = v; }
   void set_external_power(binary_sensor::BinarySensor *v) { external_power_ = v; }
@@ -58,11 +59,12 @@ class Shbtn2Button : public Component {
   void loop() override;
   void dump_config() override;
 
-  // Blocks power-off and extends the STM32 deadline, e.g. around an OTA write.
-  void hold_awake(bool hold);
+  // An update takes longer than the battery awake time.
+  void on_ota_global_state(ota::OTAState state, float progress, uint8_t error, ota::OTAComponent *component) override;
 
  private:
   void queue_event(const char *type);
+  void hold_awake(bool hold);
   void publish_status(const proto::Status &status);
   void publish_pending(uint32_t now);
   void manage_power(uint32_t now);

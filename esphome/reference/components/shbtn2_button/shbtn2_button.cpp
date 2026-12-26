@@ -28,6 +28,16 @@ void Shbtn2Button::setup() {
   session_->set_permissions(permissions);
   session_->set_enabled(true);
   activity_ms_ = awake_since_ms_ = millis();
+  ota::get_global_ota_callback()->add_global_state_listener(this);
+}
+
+void Shbtn2Button::on_ota_global_state(ota::OTAState state, float progress, uint8_t error, ota::OTAComponent *component) {
+  // Renewed on completion: the reboot copies the new image.
+  if (state == ota::OTA_STARTED || state == ota::OTA_COMPLETED) {
+    hold_awake(true);
+  } else if (state == ota::OTA_ABORT || state == ota::OTA_ERROR) {
+    hold_awake(false);
+  }
 }
 
 void Shbtn2Button::dump_config() {
@@ -58,9 +68,6 @@ void Shbtn2Button::loop() {
                 : flag == proto::kCandidateMulti  ? "triple"
                                                   : "single");
   }
-  // Second input (PB3): 0x80 is its release; 0x20/0x40 are its thresholds.
-  if (result.new_unknown_bits & 0x80) queue_event("button2");
-
   // Read the clock again: handling the reply above takes time and stamps events.
   publish_pending(millis());
   manage_power(millis());
@@ -127,7 +134,7 @@ void Shbtn2Button::publish_pending(uint32_t now) {
     subscribed_ms_ = now;
     activity_ms_ = now;
   }
-  if (queued_ == 0 || shbtn2_power::elapsed(now, subscribed_ms_) < 500) return;
+  if (queued_ == 0 || shbtn2_power::elapsed(now, subscribed_ms_) < 100) return;
   for (uint8_t i = 0; i < queued_; ++i) {
     event_->trigger(queue_[i]);
   }
