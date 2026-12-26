@@ -14,53 +14,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  host:
-    name: Python, Node.js and strict C++ host tests
+  test:
+    name: C++ host tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Python syntax and synthetic analysis tests
+      - name: Application version matches VERSION
         run: |
-          python -m compileall -q original/reverse-engineering
-          python -m unittest discover -s original/reverse-engineering/tests -v
-      - name: Node.js synthetic binary evidence tests
-        run: node --test original/reverse-engineering/tests/*.mjs
-      - name: C++ host tests (no GPIO hardware)
+          grep -q "firmware_version: \"$(cat VERSION)\"" shelly-button1.yaml
+      - name: Host tests (no GPIO hardware)
         shell: bash
         run: |
           set -Eeuo pipefail
-          for src in esphome/reference/tests/*.cpp; do
+          for src in tests/*.cpp; do
             name="$(basename "$src" .cpp)"
-            g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
-              -Iesphome/reference/components/shbtn2_stm32 -Irecovery/host "$src" -o "$RUNNER_TEMP/$name"
+            g++ -std=c++17 -Wall -Wextra -Werror -pedantic -Icomponents/shbtn2_button \
+              "$src" -o "$RUNNER_TEMP/$name"
             "$RUNNER_TEMP/$name"
           done
 
   esphome:
-    name: ESPHome ${{ matrix.device }} (offline build)
+    name: ESPHome build
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - yaml: diagnostic_gpio.yaml
-            device: shelly-button1-gpio-diag
-            rboot: false
-          - yaml: diagnostic_stm32_spi.yaml
-            device: shelly-button1-stm32-diag
-            rboot: false
-          - yaml: diagnostic_gpio_gen1ota.yaml
-            device: shelly-button1-gpio-gen1
-            rboot: true
-          - yaml: diagnostic_stm32_spi_gen1ota.yaml
-            device: shelly-button1-stm32-gen1
-            rboot: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -68,107 +43,19 @@ jobs:
           python-version: '3.12'
       - name: Install pinned ESPHome
         run: python -m pip install esphome==2026.12.2
-      - name: Create non-secret test fixture (never use on hardware)
+      - name: Build this checkout with placeholder secrets (no flash)
         shell: bash
         run: |
-          cat > esphome/reference/secrets.yaml <<'YAML'
+          set -Eeuo pipefail
+          # Use the components of this checkout instead of the published tag.
+          sed '/^  - source:$/,/^      path: components$/c\  - source: components' \
+            shelly-button1.yaml > build.yaml
+          grep -q '^  - source: components$' build.yaml
+          cat > secrets.yaml <<'YAML'
           wifi_ssid: "CI_TEST_SSID"
           wifi_password: "CI_TEST_PASSWORD"
-          shelly_button1_api_key: "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
-          shelly_button1_ota_password: "ci-only-not-a-real-password"
-          shelly_button1_fallback_password: "CI_DIAG_ONLY_12345"
-          shelly_button1_button_gpio: "GPIO5"
-          shelly_button1_led_red_gpio: "GPIO12"
-          shelly_button1_led_green_gpio: "GPIO13"
-          shelly_button1_led_blue_gpio: "GPIO14"
+          api_encryption_key: "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+          ota_password: "ci-only-not-a-real-password"
+          fallback_ap_password: "CI_DIAG_ONLY_12345"
           YAML
-      - name: Validate legacy direct-GPIO concept (synthetic pins only)
-        if: matrix.device == 'shelly-button1-gpio-diag'
-        run: esphome config esphome/reference/legacy_direct_gpio.yaml
-      - name: Validate experimental configuration
-        run: esphome config esphome/reference/${{ matrix.yaml }}
-      - name: Reject OTA backends and altered rBoot layouts (negative configuration tests)
-        if: matrix.device == 'shelly-button1-gpio-gen1'
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          dir=esphome/reference
-          sample="$dir/diagnostic_gpio_gen1ota.yaml"
-          negative="$dir/negative-rboot.yaml"
-          csv="$dir/SHBTN-2-stock.csv"
-          cp "$csv" "$RUNNER_TEMP/SHBTN-2-stock.csv"
-          trap 'cp "$RUNNER_TEMP/SHBTN-2-stock.csv" "$csv"; rm -f "$negative"' EXIT
-          cp "$sample" "$negative"
-          printf '\nota:\n  - platform: esphome\n' >> "$negative"
-          if esphome config "$negative" > "$RUNNER_TEMP/negative-ota.log" 2>&1; then
-            echo "ERROR: OTA config accepted"; exit 1
-          fi
-          grep -q "cannot be combined with any OTA backend" "$RUNNER_TEMP/negative-ota.log"
-          sed 's/0x7000/0x6000/' "$RUNNER_TEMP/SHBTN-2-stock.csv" > "$csv"
-          if esphome config "$sample" > "$RUNNER_TEMP/negative-layout.log" 2>&1; then
-            echo "ERROR: altered layout accepted"; exit 1
-          fi
-          grep -q "layout differs from the verified SHBTN-2 map" "$RUNNER_TEMP/negative-layout.log"
-          echo "PASS: OTA receiver and altered map rejected."
-      - name: Compile ordinary diagnostics (no flash)
-        if: matrix.rboot == false
-        run: esphome compile esphome/reference/${{ matrix.yaml }}
-      - name: Compile rBoot diagnostics using PlatformIO (no flash)
-        if: matrix.rboot
-        run: esphome --toolchain platformio compile esphome/reference/${{ matrix.yaml }}
-      - name: Inspect rBoot ELF and exclude OTA/confirmation receiver
-        if: matrix.rboot
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          device="${{ matrix.device }}"
-          build="esphome/reference/.esphome/build/$device"
-          test -f "$build/src/esphome/components/shbtn2_rboot_layout/shbtn2_rboot_layout.cpp"
-          test ! -d "$build/src/esphome/components/gen1_ota"
-          test ! -d "$build/src/esphome/components/ota"
-          elf="$build/.pioenvs/$device/firmware.elf"
-          test -s "$elf"
-          nm_bin="$(find "$HOME/.platformio/packages" -name xtensa-lx106-elf-nm -print -quit)"
-          test -x "$nm_bin"
-          "$nm_bin" -C "$elf" > "$RUNNER_TEMP/rboot-symbols.txt"
-          grep -q '__wrap_Cache_Read_Enable' "$RUNNER_TEMP/rboot-symbols.txt"
-          grep -q '__wrap_user_rf_cal_sector_set' "$RUNNER_TEMP/rboot-symbols.txt"
-          if grep -Eq 'Gen1OTAComponent|gen1_ota::|confirm_boot|ota_backend' "$RUNNER_TEMP/rboot-symbols.txt"; then
-            echo "ERROR: unexpected runtime OTA or confirmation symbol"; exit 1
-          fi
-          echo "PASS: rBoot layout wrappers linked; no application OTA/confirmation receiver found."
-      - name: Obtain exact upstream conversion tool
-        if: matrix.rboot
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          mkdir -p "$RUNNER_TEMP/upstream-gen1"
-          git -C "$RUNNER_TEMP/upstream-gen1" init -q
-          git -C "$RUNNER_TEMP/upstream-gen1" fetch --quiet --depth=1 \
-            https://github.com/oxynatOr/free-shelly-ota.git 15a03ed337d068e92f9122466a5b99295e706c3f
-          git -C "$RUNNER_TEMP/upstream-gen1" checkout --quiet --detach FETCH_HEAD
-      - name: Convert, validate and enforce model-specific 0x68000 limit (offline)
-        if: matrix.rboot
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          tool="$RUNNER_TEMP/upstream-gen1/experimental/gen1/tools/gen1_ota.py"
-          dir="esphome/reference"
-          device="${{ matrix.device }}"
-          binary="$dir/.esphome/build/$device/.pioenvs/$device/firmware.bin"
-          converted="$RUNNER_TEMP/shbtn2-rboot-image.bin"
-          test -s "$binary"
-          python "$tool" convert "$binary" "$converted" --partitions "$dir/SHBTN-2-stock.csv"
-          python "$tool" check "$converted" --partitions "$dir/SHBTN-2-stock.csv"
-          python - "$converted" <<'PY'
-          from pathlib import Path
-          import os
-          import sys
-          size = Path(sys.argv[1]).stat().st_size
-          line = f"Converted rBoot image: {size:,} bytes / max 425,984 bytes"
-          print(line)
-          assert size <= 0x68000, f"rBoot candidate exceeds staging limit by {size - 0x68000} bytes"
-          print("PASS: structure and size only. NOT tested on real hardware.")
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-              summary.write(f"## {line}\n\nOffline structure and size check only. No firmware uploaded.\n")
-          PY
+          esphome compile build.yaml

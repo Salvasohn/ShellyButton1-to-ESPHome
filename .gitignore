@@ -12,11 +12,8 @@
 *.dis
 *.log
 *.exe
-**/wifi-button2-*/
-original/files/local/
 outputs/
 reports/
-shbtn2-*.json
 .env
 
 # Private raw captures and device-specific verification output.
