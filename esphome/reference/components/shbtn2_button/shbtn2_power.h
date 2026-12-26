@@ -20,7 +20,6 @@ struct State {
   bool have_status{false};
   bool external_power{false};
   bool held{false};          // OTA.
-  bool wake_pending{false};  // Waiting for a press to be finalized.
   bool listening{false};     // Home Assistant subscribed.
   bool queued{false};        // Undelivered events.
   bool setup{false};         // No stored Wi-Fi.
@@ -30,7 +29,7 @@ constexpr uint32_t kHardCapMs = 150000;
 constexpr uint32_t kSetupCapMs = 300000;
 
 inline bool power_off_due(const State &s) {
-  if (!s.have_status || s.external_power || s.held || s.wake_pending) return false;
+  if (!s.have_status || s.external_power || s.held) return false;
   const uint32_t awake = elapsed(s.now, s.awake_since);
   if (s.setup) return awake >= kSetupCapMs;
   if (awake >= kHardCapMs) return true;

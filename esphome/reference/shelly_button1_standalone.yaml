@@ -14,7 +14,7 @@ external_components:
   - source:
       type: git
       url: https://github.com/Salvasohn/ShellyButton1-to-ESPHome
-      ref: "00.00.28"
+      ref: "00.00.29"
       path: esphome/reference/components
     components: [shbtn2_stm32, shbtn2_button]
 
@@ -94,7 +94,7 @@ event:
     name: "Button"
     id: button_event
     device_class: button
-    event_types: [single, double, triple, long, button2, wake]
+    event_types: [single, double, triple, long, button2]
 
 binary_sensor:
   - platform: template

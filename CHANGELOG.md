@@ -1,5 +1,9 @@
 # Changelog
 
+## 00.00.29 — 2026-12-26
+
+- Remove the `wake` event. Record the owner's observation that on battery the unit now connects but restarts about every 14 s; cause open.
+
 ## 00.00.28 — 2026-12-26
 
 - Fix an application defect that powered the unit off right after boot on battery (timestamps newer than the loop clock underflowed); move the decision into a host-tested function.

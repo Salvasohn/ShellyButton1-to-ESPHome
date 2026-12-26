@@ -90,7 +90,7 @@ event:
     name: "Button"
     id: button_event
     device_class: button
-    event_types: [single, double, triple, long, button2, wake]
+    event_types: [single, double, triple, long, button2]
 
 binary_sensor:
   - platform: template

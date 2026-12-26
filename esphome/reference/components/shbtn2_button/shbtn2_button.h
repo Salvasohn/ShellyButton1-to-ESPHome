@@ -93,11 +93,7 @@ class Shbtn2Button : public Component {
   bool external_{false};
   bool held_{false};
   uint32_t held_since_ms_{0};
-  bool wake_candidate_{false};
-  uint32_t wake_since_ms_{0};
-  uint8_t boot_reason_{0};
   static constexpr uint32_t kMaxHoldMs = 600000;
-  static constexpr uint32_t kWakeDelayMs = 2000;
   static constexpr uint16_t kHoldSeconds = 600;
   uint8_t last_raw_[5]{};
   uint32_t activity_ms_{0};

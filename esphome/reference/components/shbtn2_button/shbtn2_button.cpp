@@ -51,28 +51,13 @@ void Shbtn2Button::loop() {
 
   for (size_t i = 0; i < result.candidate_count; ++i) {
     const uint8_t flag = result.candidates[i].flag;
-    wake_candidate_ = false;
-    // After a cold start the thresholds may still have been zero, which makes
-    // every press "long": do not claim a press type then.
-    if (result.candidates[i].at_startup && flag == proto::kCandidateLong && (boot_reason_ & 0x20)) {
-      queue_event("wake");
-      continue;
-    }
     queue_event(flag == proto::kCandidateLong     ? "long"
                 : flag == proto::kCandidateDouble ? "double"
                 : flag == proto::kCandidateMulti  ? "triple"
                                                   : "single");
   }
   // Second input (PB3): 0x80 is its release; 0x20/0x40 are its thresholds.
-  if (result.new_unknown_bits & 0x80) {
-    wake_candidate_ = false;
-    queue_event("button2");
-  }
-  // A press is finalized only after the multi-press window, so wait for it.
-  if (wake_candidate_ && shbtn2_power::elapsed(millis(), wake_since_ms_) >= kWakeDelayMs) {
-    wake_candidate_ = false;
-    queue_event("wake");
-  }
+  if (result.new_unknown_bits & 0x80) queue_event("button2");
 
   // Read the clock again: handling the reply above takes time and stamps events.
   publish_pending(millis());
@@ -83,7 +68,6 @@ void Shbtn2Button::publish_status(const proto::Status &status) {
   const bool external = (status.raw[0] & 0x01) != 0;
   if (!have_status_) {
     const uint8_t reason = status.raw[2];
-    boot_reason_ = reason;
     std::string text;
     const auto add = [&text](const char *name) {
       if (!text.empty()) text += ",";
@@ -96,13 +80,6 @@ void Shbtn2Button::publish_status(const proto::Status &status) {
     if (reason & 0x80) add("button2");
     wake_reason_->publish_state(text.empty() ? "none" : text.c_str());
     // Woken on battery without any press flag: report that honestly.
-    // Not after a software restart (OTA, Restart button).
-    const uint32_t cause = ESP.getResetInfoPtr()->reason;
-    if (!external && (status.raw[0] & 0xFE) == 0 &&
-        (cause == REASON_DEFAULT_RST || cause == REASON_EXT_SYS_RST)) {
-      wake_candidate_ = true;
-      wake_since_ms_ = millis();
-    }
   }
   if (!have_status_ || external != external_) {
     external_power_->publish_state(external);
@@ -169,7 +146,6 @@ void Shbtn2Button::manage_power(uint32_t now) {
   state.have_status = have_status_;
   state.external_power = external_;
   state.held = held_;
-  state.wake_pending = wake_candidate_;
   state.listening = subscribed_;
   state.queued = queued_ != 0;
   // Without stored Wi-Fi the owner needs time to set the device up.

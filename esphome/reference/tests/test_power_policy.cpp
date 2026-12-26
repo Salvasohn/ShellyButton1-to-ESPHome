@@ -45,9 +45,6 @@ int main() {
   s.held = true;
   assert(!power_off_due(s));
   s.held = false;
-  s.wake_pending = true;
-  assert(!power_off_due(s));
-  s.wake_pending = false;
   s.have_status = false;
   assert(!power_off_due(s));
 
