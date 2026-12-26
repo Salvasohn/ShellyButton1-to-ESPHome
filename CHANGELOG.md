@@ -1,5 +1,9 @@
 # Changelog
 
+## 00.00.23 — 2026-12-26
+
+- Add a small Improv Serial client to send home Wi-Fi credentials from the owner's computer; its frame is accepted by the parser used in the image (host check).
+
 ## 00.00.22 — 2026-12-26
 
 - Add Improv Serial and a connection flag to the lab image; record that HTTP over the access point fails while the ESP stays alive.

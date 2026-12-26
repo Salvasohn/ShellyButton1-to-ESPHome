@@ -51,3 +51,7 @@ Stop with Ctrl+C if a part keeps failing, fix the wiring and run it again. The R
 - On battery the LEDs blinked blue for about 60 s; the image sends nothing to the STM32.
 - `http://192.168.4.1` did not load from a phone with mobile data off. The cause is open. The DEBUG log is silent after setup by design (sensor values log at VERBOSE), so it does not show whether the loop keeps running; the image now logs a liveness line every 3 s.
 - With the liveness line: the ESP ran more than 80 s without restart, about 44 KB free heap, one station associated. A phone could not load `/` or `/sensor/Uptime`. The cause is open. The image now also offers Improv Serial, so the button can join the home network and be tested from a wired host.
+
+## Home Wi-Fi over UART
+
+With the unit running normally (pad 5 free) and no other program on the port, run [`improv_wifi.py`](../esphome/tools/improv_wifi.py) with the adapter's port, e.g. `python improv_wifi.py COM4`. The credentials are typed locally and end up in the device flash; later flash dumps contain them.
