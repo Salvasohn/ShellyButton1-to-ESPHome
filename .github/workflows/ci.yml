@@ -20,7 +20,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Application version matches VERSION
-        run: grep -q "firmware_version: \"$(cat VERSION)\"" shelly-button1.yaml
+        run: |
+          grep -q "firmware_version: \"$(cat VERSION)\"" shelly-button1.yaml
       - name: Host tests (no GPIO hardware)
         shell: bash
         run: |

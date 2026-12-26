@@ -7,7 +7,7 @@ substitutions:
   gateway: "192.168.1.1"
   subnet: "255.255.255.0"
   # Version tag of the project repository.
-  firmware_version: "00.00.33"
+  firmware_version: "00.00.34"
 
 esphome:
   name: shelly-button-1
