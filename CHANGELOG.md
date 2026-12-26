@@ -1,5 +1,9 @@
 # Changelog
 
+## 00.00.24 — 2026-12-26
+
+- Record the first successful STM32 communication from ESPHome on hardware (CMD5, CMD1) and the working web page on the home network.
+
 ## 00.00.23 — 2026-12-26
 
 - Add a small Improv Serial client to send home Wi-Fi credentials from the owner's computer; its frame is accepted by the parser used in the image (host check).

@@ -55,3 +55,11 @@ Stop with Ctrl+C if a part keeps failing, fix the wiring and run it again. The R
 ## Home Wi-Fi over UART
 
 With the unit running normally (pad 5 free) and no other program on the port, run [`improv_wifi.py`](../esphome/tools/improv_wifi.py) with the adapter's port, e.g. `python improv_wifi.py COM4`. The credentials are typed locally and end up in the device flash; later flash dumps contain them.
+
+### 2026-12-26, home network and first STM32 reads (owner)
+
+- Improv Serial provisioning with `improv_wifi.py` worked. Over the home network the web page loads; the ESP ran more than 70 min without restart, without any command to the STM32 until the manual reads.
+- HTTP over the device's own access point still fails; cause open.
+- CMD5 returned version 8 and CMD1 returned `02 00 20 03 6C`, both with valid ACK and checksum, repeatedly. This confirms SPI on GPIO12-15 and the frame format on hardware.
+- Reading of CMD1 per the [static analysis](../original/reverse-engineering/stm32-application-semantics.md): byte 0 `0x02` is the long-press flag (expected for any press while no CMD3 thresholds have been sent: inference), bit 0 (PB6) clear; byte 2 `0x20` is the initial-start reason; bytes 3-4 are a scaled ADC value (`0x036C`, unit unknown). The value did not change across further presses with no CMD2 clear.
+- Whether USB power was connected during these reads is to be confirmed; it matters for the meaning of PB6 and for the power-hold behaviour.
