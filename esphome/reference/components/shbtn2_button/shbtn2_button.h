@@ -55,6 +55,9 @@ class Shbtn2Button : public Component, public ota::OTAGlobalStateListener {
     max_awake_ms_ = max_awake;
   }
 
+  // Never power off and report the measurement every minute (battery tracing).
+  void set_stay_awake(bool v) { stay_awake_ = v; }
+
   void setup() override;
   void loop() override;
   void dump_config() override;
@@ -92,6 +95,8 @@ class Shbtn2Button : public Component, public ota::OTAGlobalStateListener {
   uint8_t queued_{0};
 
   bool have_status_{false};
+  bool stay_awake_{false};
+  uint32_t value_ms_{0};
   bool external_{false};
   bool held_{false};
   uint32_t held_since_ms_{0};

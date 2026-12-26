@@ -24,6 +24,7 @@ DEFAULTS = ("600ms", "800ms", "10s", "60s")
 CONFIG_SCHEMA = cv.All(
     cv.Schema({
         cv.GenerateID(): cv.declare_id(Shbtn2Button),
+        cv.Optional("stay_awake", default=False): cv.boolean,
         **{cv.Required(key): cv.use_id(kind) for key, kind in ENTITIES.items()},
         **{
             cv.Optional(key, default=value): cv.positive_time_period_milliseconds
@@ -38,6 +39,7 @@ async def to_code(config):
     var = cg.new_Pvariable(config[CONF_ID])
     await cg.register_component(var, config)
     ota.request_ota_state_listeners()  # Stay powered during updates.
+    cg.add(var.set_stay_awake(config["stay_awake"]))
     for key in ENTITIES:
         cg.add(getattr(var, "set_" + key[:-3])(await cg.get_variable(config[key])))
     cg.add(var.set_timings(*(config[key].total_milliseconds for key in TIMINGS)))

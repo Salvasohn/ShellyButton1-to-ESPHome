@@ -1,5 +1,10 @@
 # Changelog
 
+## 00.00.32 — 2026-12-26
+
+- Remove the web server and web OTA from the application.
+- Add `stay_awake` to trace the measurement: no power-off, value reported every minute. Static analysis: the STM32 samples at start and then at most about once per hour. Not verified on hardware.
+
 ## 00.00.31 — 2026-12-26
 
 - Owner observation: 00.00.30 ended the restart loop on battery.

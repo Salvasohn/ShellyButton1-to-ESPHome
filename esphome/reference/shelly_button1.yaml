@@ -4,7 +4,7 @@
 # analysis and is not yet verified on hardware.
 substitutions:
   # Version tag of the project repository.
-  firmware_version: "00.00.31"
+  firmware_version: "00.00.32"
 
 esphome:
   name: shelly-button-1
@@ -44,7 +44,6 @@ deep_sleep:
 ota:
   - platform: esphome
     password: !secret ota_password
-  - platform: web_server
 
 wifi:
   fast_connect: true
@@ -62,14 +61,6 @@ wifi:
 # Home Wi-Fi can be entered over UART (esphome/tools/improv_wifi.py).
 improv_serial:
 
-web_server:
-  port: 80
-  version: 3
-  local: true
-  auth:
-    username: admin
-    password: !secret ota_password
-
 shbtn2_button:
   id: button_app
   event_id: button_event
@@ -83,6 +74,8 @@ shbtn2_button:
   longpress: 800ms
   idle_off: 10s
   max_awake: 60s
+  # true: never power off (drains the battery; for tracing measurements).
+  stay_awake: false
 
 event:
   - platform: template

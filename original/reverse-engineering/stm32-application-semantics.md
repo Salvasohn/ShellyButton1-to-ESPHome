@@ -76,7 +76,7 @@ The electrical wake mechanisms behind these flags are unknown.
 
 ### Bytes 3–4
 
-0x10A0–0x10BE computes `uint16((floor(3072 * uint16[0x1FF80078] / uint16(second ADC)) * uint16(first ADC)) / 4095)` using the unsigned division helper at 0x11C; it is stored via 0x434 → 0x404, which also marks the cache dirty. Units, divider and calibration are unknown.
+0x10A0–0x10BE computes `uint16((floor(3072 * uint16[0x1FF80078] / uint16(second ADC)) * uint16(first ADC)) / 4095)` using the unsigned division helper at 0x11C; it is stored via 0x434 → 0x404, which also marks the cache dirty. Units, divider and calibration are unknown. The idle loop (0x0B14 → 0x0440) samples again only after more than 0xFE00F ticks (about one hour at the assumed 289 Hz); start-up samples once (0x0AA6).
 
 ## CMD2: LED patterns and control byte
 

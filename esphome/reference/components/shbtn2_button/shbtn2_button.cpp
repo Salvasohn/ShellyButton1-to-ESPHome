@@ -41,9 +41,9 @@ void Shbtn2Button::on_ota_global_state(ota::OTAState state, float progress, uint
 }
 
 void Shbtn2Button::dump_config() {
-  ESP_LOGCONFIG(TAG, "SHBTN-2 button: multipress %u ms, longpress %u ms, idle off %u ms, max awake %u ms",
+  ESP_LOGCONFIG(TAG, "SHBTN-2 button: multipress %u ms, longpress %u ms, idle off %u ms, max awake %u ms, stay awake %d",
                 (unsigned) multipress_ms_, (unsigned) longpress_ms_, (unsigned) idle_off_ms_,
-                (unsigned) max_awake_ms_);
+                (unsigned) max_awake_ms_, (int) stay_awake_);
 }
 
 void Shbtn2Button::loop() {
@@ -105,7 +105,9 @@ void Shbtn2Button::publish_status(const proto::Status &status) {
     if (i < 3 && status.raw[i] != last_raw_[i]) changed = true;
     last_raw_[i] = status.raw[i];
   }
-  if (changed) {
+  const bool report_due = stay_awake_ && shbtn2_power::elapsed(millis(), value_ms_) >= 60000;
+  if (changed || report_due) {
+    value_ms_ = millis();
     char text[16];
     std::snprintf(text, sizeof(text), "%02X %02X %02X %02X %02X", status.raw[0], status.raw[1],
                   status.raw[2], status.raw[3], status.raw[4]);
@@ -161,6 +163,7 @@ void Shbtn2Button::manage_power(uint32_t now) {
   state.queued = queued_ != 0;
   // Without stored Wi-Fi the owner needs time to set the device up.
   state.setup = wifi::global_wifi_component != nullptr && !wifi::global_wifi_component->has_sta();
+  if (stay_awake_) return;  // The session keeps renewing CMD4.
   if (!powering_off_) {
     if (shbtn2_power::power_off_due(state)) {
       // Like the stock firmware: radio off first, then CMD4(0).
