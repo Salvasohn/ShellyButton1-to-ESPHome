@@ -3,8 +3,8 @@
 # recovery/serial-trial-runbook.md. Behaviour beyond CMD5/CMD1 comes from static
 # analysis and is not yet verified on hardware.
 esphome:
-  name: shelly-button1
-  friendly_name: "Shelly Button1"
+  name: shelly-button-1
+  friendly_name: "Shelly Button 1"
 
 esp8266:
   board: esp_wroom_02
@@ -22,7 +22,7 @@ logger:
 
 api:
   encryption:
-    key: !secret shelly_button1_api_key
+    key: !secret api_encryption_key
   reboot_timeout: 0s
 
 # Never entered (no durations). Only tells Home Assistant that the device is
@@ -31,7 +31,7 @@ deep_sleep:
 
 ota:
   - platform: esphome
-    password: !secret shelly_button1_ota_password
+    password: !secret ota_password
     on_begin:
       - lambda: id(button_app).hold_awake(true);
     # Renew before the reboot that copies the new image.
@@ -58,7 +58,7 @@ wifi:
   ap:
     ap_timeout: 20s
     ssid: "Shelly-Button1-Setup"
-    password: !secret shelly_button1_fallback_password
+    password: !secret fallback_ap_password
 
 # Home Wi-Fi can be entered over UART (esphome/tools/improv_wifi.py).
 improv_serial:
@@ -69,7 +69,7 @@ web_server:
   local: true
   auth:
     username: admin
-    password: !secret shelly_button1_ota_password
+    password: !secret ota_password
 
 shbtn2_button:
   id: button_app
@@ -79,7 +79,6 @@ shbtn2_button:
   version_id: stm_version
   status_id: stm_status
   wake_reason_id: wake_reason
-  last_event_id: last_event
   # Press timing sent to the STM32, and battery behaviour.
   multipress: 600ms
   longpress: 800ms
@@ -98,6 +97,7 @@ binary_sensor:
     name: "External power"
     id: external_power
     device_class: plug
+    entity_category: diagnostic
 
 sensor:
   - platform: template
@@ -116,9 +116,7 @@ text_sensor:
   - platform: template
     name: "Wake reason"
     id: wake_reason
-  - platform: template
-    name: "Last press"
-    id: last_event
+    entity_category: diagnostic
   - platform: template
     name: "STM32 status (raw)"
     id: stm_status
@@ -136,33 +134,4 @@ text_sensor:
 button:
   - platform: restart
     name: "Restart"
-
-# STM32 LED pattern outputs. Colours per output are not yet known.
-number:
-  - platform: template
-    name: "LED output 1 mode"
-    min_value: 0
-    max_value: 6
-    step: 1
-    optimistic: true
-    entity_category: config
-    set_action:
-      - lambda: id(button_app).set_led(0, (uint8_t) x);
-  - platform: template
-    name: "LED output 2 mode"
-    min_value: 0
-    max_value: 6
-    step: 1
-    optimistic: true
-    entity_category: config
-    set_action:
-      - lambda: id(button_app).set_led(1, (uint8_t) x);
-  - platform: template
-    name: "LED output 3 mode"
-    min_value: 0
-    max_value: 6
-    step: 1
-    optimistic: true
-    entity_category: config
-    set_action:
-      - lambda: id(button_app).set_led(2, (uint8_t) x);
+    entity_category: diagnostic

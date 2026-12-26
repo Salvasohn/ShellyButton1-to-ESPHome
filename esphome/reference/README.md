@@ -11,7 +11,7 @@
 | [diagnostic_stm32_spi.yaml](diagnostic_stm32_spi.yaml) | Manual restricted SPI probe, no OTA. |
 | [diagnostic_stm32_spi_gen1ota.yaml](diagnostic_stm32_spi_gen1ota.yaml) | Combined rBoot/SPI diagnostic, protected fallback AP and read-only boot config display; no OTA receiver or confirmation. |
 | [shelly_button1.yaml](shelly_button1.yaml) | **Application** with Home Assistant entities, [shbtn2_button](components/shbtn2_button/) component. Built and host-tested; not yet verified on hardware. |
-| [shelly_button1_standalone.yaml](shelly_button1_standalone.yaml) | The application as a **single file** for an ESPHome installation: components come from a pinned tag of this repository (credentials needed while it is private). |
+| [shelly_button1_standalone.yaml](shelly_button1_standalone.yaml) | The application as a **single file** for an ESPHome installation: components come from a pinned tag of this repository. |
 | [lab_serial_first_boot.yaml](lab_serial_first_boot.yaml) | First serial trial on an opened, backed-up unit: access point, web page, OTA, manual STM32 reads. See the [runbook](../../recovery/serial-trial-runbook.md). |
 | [legacy_direct_gpio.yaml](legacy_direct_gpio.yaml) | Historical application concept (synthetic GPIO schema check only); incorrect assumptions must not be used on stock hardware. |
 
@@ -53,4 +53,4 @@ See [software architecture](../software-architecture/README.md) and [recovery cr
 
 ## Application behaviour
 
-Entities: button event (`single`, `double`, `triple`, `long`, `button2`, `wake`), external power, wake reason, last press, raw STM32 status and measurement, version, three LED mode numbers, network diagnostics. On battery the unit powers off 10 s after delivering to Home Assistant, after 60 s if Home Assistant never connects, and at the latest after 150 s (5 min without stored Wi-Fi). On external power it stays on; use that for updates. Events not delivered before power-off are lost. Open points: [open items](../../original/reverse-engineering/open-items.md).
+Entities: button event (`single`, `double`, `triple`, `long`, `button2`, `wake`), diagnostic external power, wake reason, raw STM32 status and measurement, version, restart and network values. LEDs are left to the STM32. On battery the unit powers off 10 s after delivering to Home Assistant, after 60 s if Home Assistant never connects, and at the latest after 150 s (5 min without stored Wi-Fi). On external power it stays on; use that for updates. Events not delivered before power-off are lost. Open points: [open items](../../original/reverse-engineering/open-items.md).

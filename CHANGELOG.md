@@ -1,5 +1,10 @@
 # Changelog
 
+## 00.00.28 — 2026-12-26
+
+- Fix an application defect that powered the unit off right after boot on battery (timestamps newer than the loop clock underflowed); move the decision into a host-tested function.
+- Owner feedback: remove LED mode numbers and "Last press", make external power, wake reason and restart diagnostic, use the owner's device and secret names. Not yet verified on hardware.
+
 ## 00.00.27 — 2026-12-26
 
 - Add a single-file configuration that loads the components from the 00.00.26 tag; built from an empty directory.

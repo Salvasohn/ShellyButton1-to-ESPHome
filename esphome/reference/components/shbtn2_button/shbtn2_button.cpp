@@ -69,13 +69,14 @@ void Shbtn2Button::loop() {
     queue_event("button2");
   }
   // A press is finalized only after the multi-press window, so wait for it.
-  if (wake_candidate_ && uint32_t(now - wake_since_ms_) >= kWakeDelayMs) {
+  if (wake_candidate_ && shbtn2_power::elapsed(millis(), wake_since_ms_) >= kWakeDelayMs) {
     wake_candidate_ = false;
     queue_event("wake");
   }
 
-  publish_pending(now);
-  manage_power(now);
+  // Read the clock again: handling the reply above takes time and stamps events.
+  publish_pending(millis());
+  manage_power(millis());
 }
 
 void Shbtn2Button::publish_status(const proto::Status &status) {
@@ -145,10 +146,9 @@ void Shbtn2Button::publish_pending(uint32_t now) {
     subscribed_ms_ = now;
     activity_ms_ = now;
   }
-  if (queued_ == 0 || uint32_t(now - subscribed_ms_) < 500) return;
+  if (queued_ == 0 || shbtn2_power::elapsed(now, subscribed_ms_) < 500) return;
   for (uint8_t i = 0; i < queued_; ++i) {
     event_->trigger(queue_[i]);
-    last_event_->publish_state(queue_[i]);
   }
   queued_ = 0;
   activity_ms_ = now;
@@ -156,20 +156,29 @@ void Shbtn2Button::publish_pending(uint32_t now) {
 
 void Shbtn2Button::manage_power(uint32_t now) {
   // An aborted or stuck update must not keep the radio on forever.
-  if (held_ && uint32_t(now - held_since_ms_) >= kMaxHoldMs) hold_awake(false);
-  if (held_ || !have_status_ || external_ || wake_candidate_) {
-    session_->cancel_shutdown();
+  if (held_ && shbtn2_power::elapsed(now, held_since_ms_) >= kMaxHoldMs) {
+    hold_awake(false);
     return;
   }
-  const uint32_t awake = now - awake_since_ms_;
+  shbtn2_power::State state;
+  state.now = now;
+  state.awake_since = awake_since_ms_;
+  state.activity = activity_ms_;
+  state.idle_off = idle_off_ms_;
+  state.max_awake = max_awake_ms_;
+  state.have_status = have_status_;
+  state.external_power = external_;
+  state.held = held_;
+  state.wake_pending = wake_candidate_;
+  state.listening = subscribed_;
+  state.queued = queued_ != 0;
   // Without stored Wi-Fi the owner needs time to set the device up.
-  const bool setup = wifi::global_wifi_component != nullptr && !wifi::global_wifi_component->has_sta();
-  const bool delivered = subscribed_ && queued_ == 0 &&
-                         uint32_t(now - activity_ms_) >= idle_off_ms_;
-  // Queued events are already cleared in the STM32, so wait longer for them.
-  const bool give_up = !subscribed_ && queued_ == 0 && awake >= max_awake_ms_;
-  const uint32_t cap = setup ? kSetupCapMs : kHardCapMs;
-  if (awake >= cap || (!setup && (delivered || give_up))) session_->request_shutdown();
+  state.setup = wifi::global_wifi_component != nullptr && !wifi::global_wifi_component->has_sta();
+  if (shbtn2_power::power_off_due(state)) {
+    session_->request_shutdown();
+  } else if (held_ || external_) {
+    session_->cancel_shutdown();
+  }
 }
 
 // Sends CMD4 before returning: an OTA write blocks loop() for a long time.
@@ -187,14 +196,6 @@ void Shbtn2Button::hold_awake(bool hold) {
   held_ = hold;
   activity_ms_ = awake_since_ms_ = held_since_ms_ = millis();
   if (session_) send_keep_awake(hold ? kHoldSeconds : proto::Stm32Session::kMinKeepAwakeValue);
-}
-
-void Shbtn2Button::set_led(uint8_t output, uint8_t mode) {
-  if (output > 2 || mode > proto::kMaxPatternMode || !session_) return;
-  uint8_t modes[3] = {0, 0, 0};
-  modes[output] = mode;
-  session_->request_patterns(modes[0], modes[1], modes[2]);
-  activity_ms_ = millis();
 }
 
 }  // namespace shbtn2_button

@@ -17,7 +17,6 @@ ENTITIES = {
     "version_id": text_sensor.TextSensor,
     "status_id": text_sensor.TextSensor,
     "wake_reason_id": text_sensor.TextSensor,
-    "last_event_id": text_sensor.TextSensor,
 }
 TIMINGS = ("multipress", "longpress", "idle_off", "max_awake")
 DEFAULTS = ("600ms", "800ms", "10s", "60s")

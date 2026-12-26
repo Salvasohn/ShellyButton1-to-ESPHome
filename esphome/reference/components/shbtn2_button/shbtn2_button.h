@@ -10,6 +10,7 @@
 #include "esphome/components/shbtn2_stm32/shbtn2_stm32_session.h"
 #include "esphome/components/text_sensor/text_sensor.h"
 #include "esphome/core/component.h"
+#include "shbtn2_power.h"
 
 #include <memory>
 
@@ -45,7 +46,6 @@ class Shbtn2Button : public Component {
   void set_version(text_sensor::TextSensor *v) { version_ = v; }
   void set_status(text_sensor::TextSensor *v) { status_ = v; }
   void set_wake_reason(text_sensor::TextSensor *v) { wake_reason_ = v; }
-  void set_last_event(text_sensor::TextSensor *v) { last_event_ = v; }
   void set_timings(uint32_t multipress, uint32_t longpress, uint32_t idle_off,
                    uint32_t max_awake) {
     multipress_ms_ = multipress;
@@ -60,8 +60,6 @@ class Shbtn2Button : public Component {
 
   // Blocks power-off and extends the STM32 deadline, e.g. around an OTA write.
   void hold_awake(bool hold);
-  // Output 0..2, mode 0..6 (0 = unchanged, 1/2 = high/low, 3..6 = blink).
-  void set_led(uint8_t output, uint8_t mode);
 
  private:
   void queue_event(const char *type);
@@ -83,7 +81,6 @@ class Shbtn2Button : public Component {
   text_sensor::TextSensor *version_{nullptr};
   text_sensor::TextSensor *status_{nullptr};
   text_sensor::TextSensor *wake_reason_{nullptr};
-  text_sensor::TextSensor *last_event_{nullptr};
 
   uint32_t multipress_ms_{600}, longpress_ms_{800};
   uint32_t idle_off_ms_{10000}, max_awake_ms_{60000};
@@ -99,7 +96,7 @@ class Shbtn2Button : public Component {
   bool wake_candidate_{false};
   uint32_t wake_since_ms_{0};
   uint8_t boot_reason_{0};
-  static constexpr uint32_t kHardCapMs = 150000, kSetupCapMs = 300000, kMaxHoldMs = 600000;
+  static constexpr uint32_t kMaxHoldMs = 600000;
   static constexpr uint32_t kWakeDelayMs = 2000;
   static constexpr uint16_t kHoldSeconds = 600;
   uint8_t last_raw_[5]{};
