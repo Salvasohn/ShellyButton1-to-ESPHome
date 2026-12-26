@@ -1,6 +1,7 @@
 # First serial trial for an opened SHBTN-2 with a verified full flash backup.
 # NOT a stock OTA image. Plain ESPHome layout: writing it at 0x0 replaces rBoot.
-# Access-point only, so no home Wi-Fi credentials are stored on the device.
+# No home Wi-Fi credentials in the image: access point, or provision over UART
+# with Improv Serial (https://web.esphome.io); they are then stored in flash.
 # Read-only towards the STM32 (CMD5, CMD1); no LEDs, keep-awake, sleep or GPIO4/16.
 # See recovery/serial-trial-runbook.md. Flashing needs explicit owner approval.
 esphome:
@@ -28,9 +29,13 @@ logger:
   baud_rate: 115200
 
 wifi:
+  id: wifi_main
   ap:
     ssid: "Shelly-Button1-Lab"
     password: !secret shelly_button1_fallback_password
+
+# Lets the owner enter home Wi-Fi over the serial wires.
+improv_serial:
 
 web_server:
   port: 80
@@ -77,5 +82,6 @@ interval:
   - interval: 3s
     then:
       - lambda: |-
-          ESP_LOGI("alive", "uptime=%us heap=%u stations=%u", (unsigned) (millis() / 1000),
-                   (unsigned) ESP.getFreeHeap(), (unsigned) wifi_softap_get_station_num());
+          ESP_LOGI("alive", "uptime=%us heap=%u stations=%u sta=%d", (unsigned) (millis() / 1000),
+                   (unsigned) ESP.getFreeHeap(), (unsigned) wifi_softap_get_station_num(),
+                   (int) id(wifi_main).is_connected());

@@ -1,5 +1,9 @@
 # Changelog
 
+## 00.00.22 — 2026-12-26
+
+- Add Improv Serial and a connection flag to the lab image; record that HTTP over the access point fails while the ESP stays alive.
+
 ## 00.00.21 — 2026-12-26
 
 - Record the owner's first ESPHome boot on hardware and add a liveness log line to the lab image for the unresolved web page problem.
