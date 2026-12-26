@@ -5,7 +5,7 @@ State of 2026-12-26. "Static" means derived from the exact stock images only.
 | Feature | Known | Open |
 | --- | --- | --- |
 | Button wake | a press powers the ESP; stock reports the press | one read after a button wake showed `00 00 20` (no press, initial start): whether the waking press is reliably available |
-| Power-off by CMD4(0) | the application's request is followed by an immediate restart on battery (owner observation, about every 14 s) | which wake source restarts the link |
+| Power-off by CMD4(0) | the application's request is followed by an immediate restart on battery (owner observation, about every 14 s) | static: teardown ends in Stop mode and no wake source reports 0x20, so an STM32 reset (which always powers the ESP) is likely; its cause, the GPIO16 wiring and whether radio-off prevents it are unproven |
 | Press types (CMD3, CMD1 byte 0) | static; CMD1 verified on hardware | thresholds, single/double/triple/long not verified on hardware |
 | Event clear and re-arm (CMD2, CMD8) | static, host-tested | not verified on hardware |
 | Power-off and keep-awake (CMD4, PA1) | off after about 3 min without CMD4 observed | CMD4 effect not verified; one run stayed up over 70 min with adapter wires attached |

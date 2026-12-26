@@ -1,5 +1,10 @@
 # Changelog
 
+## 00.00.30 — 2026-12-26
+
+- Countermeasures for the restart about every 14 s on battery: keep GPIO16 an input, switch Wi-Fi off before CMD4(0), stay off the bus afterwards, retry after 5 s. Static analysis points to a reset of the STM32 after power-off; cause unproven, not verified on hardware.
+- Clear the STM32 startup reason once per boot and publish the ESP reset reason, to tell an ESP-only restart from an STM32 reset.
+
 ## 00.00.29 — 2026-12-26
 
 - Remove the `wake` event. Record the owner's observation that on battery the unit now connects but restarts about every 14 s; cause open.

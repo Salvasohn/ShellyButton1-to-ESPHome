@@ -457,6 +457,27 @@ static void test_shutdown_request() {
   assert(rig.session.shutdown_queued() && rig.stm.powered_off);
   assert(rig.candidates.size() <= 1);
 
+  // The bus stays silent right after CMD4(0), then polling resumes.
+  Rig quiet(0, SessionConfig(false), p);
+  quiet.stm.allow_requests = true;
+  quiet.run(200);
+  quiet.session.request_shutdown();
+  quiet.run(100);
+  assert(quiet.session.shutdown_queued());
+  const size_t polls = quiet.stm.count(1);
+  quiet.run(2000);
+  assert(quiet.stm.count(1) == polls);
+  quiet.run(2000);
+  assert(quiet.stm.count(1) > polls);
+
+  // A requested clear sends one CMD2 even without a press.
+  Rig once(0, SessionConfig(false), p);
+  once.run(200);
+  const size_t clears = once.stm.count(2);
+  once.session.request_clear();
+  once.run(500);
+  assert(once.stm.count(2) == clears + 1);
+
   // Without the permission nothing is sent and keep-awake stays stopped.
   Rig denied(0, SessionConfig(false), permissions());
   denied.run(200);

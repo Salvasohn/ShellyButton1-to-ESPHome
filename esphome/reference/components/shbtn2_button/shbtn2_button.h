@@ -94,6 +94,10 @@ class Shbtn2Button : public Component {
   bool held_{false};
   uint32_t held_since_ms_{0};
   static constexpr uint32_t kMaxHoldMs = 600000;
+  // Radio off before CMD4(0); back on if the supply was not removed.
+  static constexpr uint32_t kRadioOffMs = 100, kPowerOffTimeoutMs = 5000;
+  bool powering_off_{false};
+  uint32_t powering_off_ms_{0};
   static constexpr uint16_t kHoldSeconds = 600;
   uint8_t last_raw_[5]{};
   uint32_t activity_ms_{0};

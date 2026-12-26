@@ -14,6 +14,8 @@ namespace shbtn2_button {
 static const char *const TAG = "shbtn2_button";
 
 void Shbtn2Button::setup() {
+  // GPIO16 is the stock firmware's STM32 reset line: never drive it.
+  pinMode(16, INPUT);
   proto::SessionConfig config(false);  // No periodic wake.
   config.poll_interval_ms = 100;
   config.keep_awake_value = proto::Stm32Session::kMinKeepAwakeValue;
@@ -81,6 +83,8 @@ void Shbtn2Button::publish_status(const proto::Status &status) {
     wake_reason_->publish_state(text.empty() ? "none" : text.c_str());
     // Woken on battery without any press flag: report that honestly.
   }
+  // Clears the startup reason, so that a later "none" means only the ESP restarted.
+  if (!have_status_) session_->request_clear();
   if (!have_status_ || external != external_) {
     external_power_->publish_state(external);
     // Unplugging starts a fresh awake period.
@@ -150,10 +154,23 @@ void Shbtn2Button::manage_power(uint32_t now) {
   state.queued = queued_ != 0;
   // Without stored Wi-Fi the owner needs time to set the device up.
   state.setup = wifi::global_wifi_component != nullptr && !wifi::global_wifi_component->has_sta();
-  if (shbtn2_power::power_off_due(state)) {
-    session_->request_shutdown();
-  } else if (held_ || external_) {
+  if (!powering_off_) {
+    if (shbtn2_power::power_off_due(state)) {
+      // Like the stock firmware: radio off first, then CMD4(0).
+      if (wifi::global_wifi_component != nullptr) wifi::global_wifi_component->disable();
+      powering_off_ = true;
+      powering_off_ms_ = now;
+    }
+    return;
+  }
+  const uint32_t off_for = shbtn2_power::elapsed(now, powering_off_ms_);
+  if (held_ || external_ || queued_ != 0 || off_for >= kPowerOffTimeoutMs) {
     session_->cancel_shutdown();
+    if (wifi::global_wifi_component != nullptr) wifi::global_wifi_component->enable();
+    powering_off_ = false;
+    activity_ms_ = awake_since_ms_ = now;
+  } else if (off_for >= kRadioOffMs) {
+    session_->request_shutdown();
   }
 }
 

@@ -112,7 +112,13 @@ sensor:
     name: "Uptime"
     update_interval: 10s
 
+# Reset reason of the ESP8266 itself, for the open restart question.
+debug:
+
 text_sensor:
+  - platform: debug
+    reset_reason:
+      name: "ESP reset reason"
   - platform: template
     name: "Wake reason"
     id: wake_reason

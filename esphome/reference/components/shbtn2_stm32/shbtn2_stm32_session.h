@@ -70,6 +70,8 @@ class Stm32Session {
   static constexpr uint16_t kMinKeepAwakeValue = 180;
   static constexpr uint32_t kMaxKeepAwakeRenewMs = 60000;
   static constexpr uint8_t kSuccessesToResetBackoff = 8;
+  // No bus traffic right after CMD4(0): the supply is being removed.
+  static constexpr uint32_t kShutdownQuietMs = 3000;
 
   Stm32Session(ReadOnlyTransport &reader, WriterTransport &writer,
                const SessionConfig &config)
@@ -109,6 +111,11 @@ class Stm32Session {
     pending_patterns_ = true;
   }
 
+  // One CMD2 clear outside the event policy. Needs the event_ack permission.
+  void request_clear() {
+    if (may_clear()) pending_clear_ = true;
+  }
+
   // Ends keep-awake renewal and requests CMD4(0) after pending CMD2/CMD8.
   // Needs the immediate_teardown permission. Without effect on external power
   // (the STM32 then never tears down).
@@ -144,6 +151,7 @@ class Stm32Session {
     if (!enabled_) return result;
     expire_timers(now);
     if (gap_active_) return result;
+    if (shutdown_queued() && uint32_t(now - shutdown_ms_) < kShutdownQuietMs) return result;
 
     if (permissions_.power && keep_awake_due_ && !keep_awake_held_ &&
         !shutdown_requested_) {
@@ -343,8 +351,10 @@ class Stm32Session {
 
   void shutdown(uint32_t now, TickResult *result) {
     const WriteResult r = writer_.keep_awake(0, now);
-    if (finish_write(SessionAction::kShutdown, r, now, result))
+    if (finish_write(SessionAction::kShutdown, r, now, result)) {
       shutdown_queued_ = true;
+      shutdown_ms_ = now;
+    }
   }
 
   void read_status(uint32_t now, TickResult *result) {
@@ -445,6 +455,7 @@ class Stm32Session {
   bool pending_patterns_{false};
   bool shutdown_requested_{false};
   bool shutdown_queued_{false};
+  uint32_t shutdown_ms_{0};
 
   // Event policy state.
   uint8_t latched_{0};  // Reported and not yet confirmed clear.

@@ -14,7 +14,7 @@ external_components:
   - source:
       type: git
       url: https://github.com/Salvasohn/ShellyButton1-to-ESPHome
-      ref: "00.00.29"
+      ref: "00.00.30"
       path: esphome/reference/components
     components: [shbtn2_stm32, shbtn2_button]
 
@@ -116,7 +116,13 @@ sensor:
     name: "Uptime"
     update_interval: 10s
 
+# Reset reason of the ESP8266 itself, for the open restart question.
+debug:
+
 text_sensor:
+  - platform: debug
+    reset_reason:
+      name: "ESP reset reason"
   - platform: template
     name: "Wake reason"
     id: wake_reason
