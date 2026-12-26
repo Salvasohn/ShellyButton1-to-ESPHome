@@ -1,5 +1,9 @@
 # Changelog
 
+## 00.00.26 — 2026-12-26
+
+- Add the Home Assistant application (`shbtn2_button`, `shelly_button1.yaml`), session support for power-off, LED patterns and OTA keep-awake, and the list of incompletely reverse-engineered features. Power and event logic reviewed by a second agent; not yet run on hardware.
+
 ## 00.00.25 — 2026-12-26
 
 - Record the battery power-off observation (about 3 min without CMD4) and the open exception with adapter wires attached.

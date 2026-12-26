@@ -1,7 +1,7 @@
 #pragma once
 
 // SHBTN-2 STM32 application session: the single owner of bus scheduling. Pure
-// and host-tested; NOT connected to the ESPHome component. No GPIO, timers or
+// and host-tested; used by the shbtn2_button component. No GPIO, timers or
 // Home Assistant code. Event handling ports the confirm-zero strategy of
 // original/reverse-engineering/stm32_host_event_policy.mjs. Candidates are raw
 // status bits, never verified button presses. Nothing is verified on hardware.
@@ -42,6 +42,8 @@ enum class SessionAction : uint8_t {
   kReadStatus,   // CMD1
   kClear,        // CMD2
   kRearm,        // CMD8
+  kPatterns,     // CMD2 without clear
+  kShutdown,     // CMD4(0)
 };
 
 struct Candidate {
@@ -72,6 +74,7 @@ class Stm32Session {
   Stm32Session(ReadOnlyTransport &reader, WriterTransport &writer,
                const SessionConfig &config)
       : client_(reader), writer_(reader, writer), config_(clamped(config)) {
+    keep_value_ = config_.keep_awake_value;
     writer_.set_spacing_ms(config_.min_gap_ms);
   }
 
@@ -98,6 +101,39 @@ class Stm32Session {
     keep_awake_due_ = true;
   }
 
+  // CMD2 pattern modes 0..6 for the three outputs (0 = leave unchanged).
+  void request_patterns(uint8_t mode0, uint8_t mode1, uint8_t mode2) {
+    patterns_[0] = mode0;
+    patterns_[1] = mode1;
+    patterns_[2] = mode2;
+    pending_patterns_ = true;
+  }
+
+  // Ends keep-awake renewal and requests CMD4(0) after pending CMD2/CMD8.
+  // Needs the immediate_teardown permission. Without effect on external power
+  // (the STM32 then never tears down).
+  void request_shutdown() {
+    if (shutdown_requested_) return;
+    shutdown_requested_ = true;
+    shutdown_queued_ = false;
+  }
+  void cancel_shutdown() {
+    if (!shutdown_requested_) return;
+    shutdown_requested_ = false;
+    keep_awake_due_ = true;
+  }
+  // Changes the CMD4 value (at least 180) and sends it at the next opportunity.
+  // Used before work that blocks ticking, such as an OTA write.
+  void set_keep_awake(uint16_t value) {
+    keep_value_ = value < kMinKeepAwakeValue ? kMinKeepAwakeValue : value;
+    shutdown_requested_ = false;
+    keep_awake_due_ = true;
+    keep_awake_held_ = false;
+  }
+  bool keep_awake_pending() const { return keep_awake_due_; }
+
+  bool shutdown_queued() const { return shutdown_requested_ && shutdown_queued_; }
+
   // True while a reported bit is not confirmed clear or a CMD8 is still due.
   // False does not mean that no press is pending. Without clear permission a
   // reported bit stays unconfirmed.
@@ -109,7 +145,8 @@ class Stm32Session {
     expire_timers(now);
     if (gap_active_) return result;
 
-    if (permissions_.power && keep_awake_due_ && !keep_awake_held_) {
+    if (permissions_.power && keep_awake_due_ && !keep_awake_held_ &&
+        !shutdown_requested_) {
       if (writer_.version_ok()) keep_awake(now, &result);
       else read_version(now, &result);
       // Failures on this path also delay only the next keep-awake attempt.
@@ -127,6 +164,10 @@ class Stm32Session {
       clear(now, &result);
     } else if (pending_rearm_) {
       rearm(now, &result);
+    } else if (pending_patterns_) {
+      patterns(now, &result);
+    } else if (shutdown_requested_ && !shutdown_queued_) {
+      shutdown(now, &result);
     } else if (poll_now_ || !polled_ ||
                uint32_t(now - polled_ms_) >= config_.poll_interval_ms) {
       read_status(now, &result);
@@ -158,6 +199,7 @@ class Stm32Session {
     keep_awake_due_ = true;
     configured_ = polled_ = poll_now_ = false;
     pending_clear_ = pending_rearm_ = false;
+    pending_patterns_ = shutdown_requested_ = shutdown_queued_ = false;
     backoff_ms_ = 0;
     successes_ = 0;
     latched_ = unknown_ = rearm_left_ = 0;
@@ -241,7 +283,7 @@ class Stm32Session {
   }
 
   void keep_awake(uint32_t now, TickResult *result) {
-    const WriteResult r = writer_.keep_awake(config_.keep_awake_value, now);
+    const WriteResult r = writer_.keep_awake(keep_value_, now);
     if (finish_write(SessionAction::kKeepAwake, r, now, result)) {
       keep_awake_due_ = false;
       kept_awake_ms_ = now;
@@ -286,6 +328,25 @@ class Stm32Session {
     }
   }
 
+  void patterns(uint32_t now, TickResult *result) {
+    const uint8_t control = static_cast<uint8_t>(
+        config_.periodic_wake ? kControlPeriodicWake : 0);
+    const WriteResult r = writer_.set_patterns_and_control(
+        patterns_[0], patterns_[1], patterns_[2], control, now);
+    if (r.gate == WriterGate::kCooldown || r.gate == WriterGate::kNeedVersion) {
+      result->gate = r.gate;
+      return;
+    }
+    pending_patterns_ = false;  // Sent once, or refused for good.
+    finish_write(SessionAction::kPatterns, r, now, result);
+  }
+
+  void shutdown(uint32_t now, TickResult *result) {
+    const WriteResult r = writer_.keep_awake(0, now);
+    if (finish_write(SessionAction::kShutdown, r, now, result))
+      shutdown_queued_ = true;
+  }
+
   void read_status(uint32_t now, TickResult *result) {
     begin(SessionAction::kReadStatus, now, result);
     polled_ = true;
@@ -321,10 +382,12 @@ class Stm32Session {
     }
     const bool first = !synced_;
     const bool had_latched = latched_ != 0;
+    const bool fresh_events = fresh != 0 || result->new_unknown_bits != 0;
+    const uint8_t events = static_cast<uint8_t>(press | unknown);
     synced_ = true;
-    latched_ = press;
+    latched_ = events;
 
-    if (press == 0) {
+    if (events == 0) {
       clear_timed_ = false;
       if (had_latched || first) {
         rearm_left_ = config_.cmd8_attempts;
@@ -344,7 +407,7 @@ class Stm32Session {
     // A new event shows the input was armed; CMD8 follows its own confirmation.
     rearm_left_ = 0;
     rearm_timed_ = false;
-    if (may_clear() && (fresh != 0 || !clear_timed_ ||
+    if (may_clear() && (fresh_events || !clear_timed_ ||
                         uint32_t(now - clear_ms_) >= config_.retry_ms)) {
       pending_clear_ = true;
       clear_timed_ = true;
@@ -375,6 +438,13 @@ class Stm32Session {
   uint32_t kept_awake_ms_{0};
   uint32_t polled_ms_{0};
   uint8_t successes_{0};
+
+  // Requests from the application.
+  uint8_t patterns_[3]{};
+  uint16_t keep_value_{0};
+  bool pending_patterns_{false};
+  bool shutdown_requested_{false};
+  bool shutdown_queued_{false};
 
   // Event policy state.
   uint8_t latched_{0};  // Reported and not yet confirmed clear.

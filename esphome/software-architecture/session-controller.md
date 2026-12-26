@@ -92,3 +92,7 @@ The test mock models cached CMD1, the queued clear, the PC15 gate and a keep-awa
 - Intentional sleep, CMD4(0), CMD9, LED modes, PB3 and reason flags. A CMD2 clear also erases those unread.
 - OTA, a blocked loop or a host crash: nothing renews CMD4 unless `tick()` runs.
 - A stuck or recovering parser: no `AA` resynchronization and no STM32 reset.
+
+## Application use
+
+The `shbtn2_button` component drives the session. Additions: pattern requests (CMD2 without clear), shutdown by CMD4(0) after pending CMD2/CMD8, a changeable CMD4 value for blocking work, and clearing of second-input bits. Where this file says the session is not connected to a component, this section supersedes it.

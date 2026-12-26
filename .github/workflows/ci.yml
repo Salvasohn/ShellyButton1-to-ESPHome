@@ -49,6 +49,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - yaml: shelly_button1.yaml
+            device: shelly-button1
+            rboot: false
           - yaml: lab_serial_first_boot.yaml
             device: shelly-button1-lab
             rboot: false

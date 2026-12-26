@@ -25,6 +25,7 @@ struct MockStm {
   uint32_t awake_from{0};
   uint32_t awake_ms{180000};
   bool powered_off{false};
+  bool allow_requests{false};  // Patterns and CMD4(0).
   uint32_t version{8};
   Fault fault[9]{};
   int fault_count[9]{};
@@ -80,15 +81,17 @@ struct MockStm {
     const uint8_t cmd = request[2];
     uint8_t arg = 0;
     if (cmd == 2) {
-      // Only pattern mode 0; a clear with no unknown control bit.
-      assert(request[4] == 0 && request[5] == 0 && request[6] == 0);
+      // Unrequested writes use pattern mode 0 and always clear.
       arg = request[7];
-      assert(arg & kControlClear);
+      if (!allow_requests) {
+        assert(request[4] == 0 && request[5] == 0 && request[6] == 0);
+        assert(arg & kControlClear);
+      }
     }
     uint32_t value = 0;
     if (cmd == 4) {
       value = (uint32_t(request[4]) << 8) | request[5];
-      assert(value != 0);
+      assert(value != 0 || allow_requests);
       arg = request[5];
     }
     log.push_back({cmd, now, arg});
@@ -100,7 +103,7 @@ struct MockStm {
       result.error = WriteError::kNack;
       return result;
     }
-    if (cmd == 2) queued_clear = true;
+    if (cmd == 2 && (request[7] & kControlClear)) queued_clear = true;
     if (cmd == 8) queued_rearm = true;
     if (cmd == 4) {
       awake_from = now;
@@ -423,7 +426,64 @@ static void test_version_and_status_reporting() {
   assert(config.stm.count(3) == 0 && config.stm.count(1) > 0);
 }
 
+static void test_second_input_is_cleared() {
+  Rig rig;
+  rig.run(200);
+  rig.stm.flags |= 0x80;  // PB3 release.
+  rig.run(400);
+  assert(rig.stm.flags == 0 && !rig.session.has_unconfirmed());
+  assert(rig.candidates.empty());
+}
+
+static void test_patterns_request() {
+  Rig rig;
+  rig.stm.allow_requests = true;
+  rig.run(200);
+  const size_t before = rig.stm.count(2);
+  rig.session.request_patterns(1, 2, 0);
+  rig.run(300);
+  assert(rig.stm.count(2) == before + 1);
+}
+
+static void test_shutdown_request() {
+  WriterPermissions p = permissions();
+  p.immediate_teardown = true;
+  Rig rig(0, SessionConfig(false), p);
+  rig.stm.allow_requests = true;
+  rig.run(200);
+  rig.stm.press(kCandidateSingle);
+  rig.session.request_shutdown();
+  rig.run(1000);
+  assert(rig.session.shutdown_queued() && rig.stm.powered_off);
+  assert(rig.candidates.size() <= 1);
+
+  // Without the permission nothing is sent and keep-awake stays stopped.
+  Rig denied(0, SessionConfig(false), permissions());
+  denied.run(200);
+  denied.session.request_shutdown();
+  const size_t sent = denied.stm.count(4);
+  denied.run(70000);
+  assert(!denied.session.shutdown_queued() && denied.stm.count(4) == sent);
+  denied.session.cancel_shutdown();
+  denied.run(500);
+  assert(denied.stm.count(4) == sent + 1);
+}
+
+static void test_long_keep_awake_for_blocking_work() {
+  Rig rig;
+  rig.run(200);
+  const size_t sent = rig.stm.count(4);
+  rig.session.set_keep_awake(600);
+  rig.run(100);
+  assert(!rig.session.keep_awake_pending() && rig.stm.count(4) == sent + 1);
+  assert(rig.stm.awake_ms == 600000);
+}
+
 int main() {
+  test_long_keep_awake_for_blocking_work();
+  test_second_input_is_cleared();
+  test_patterns_request();
+  test_shutdown_request();
   test_disabled();
   test_normal_and_repeat_press();
   test_latent_press_at_wake();
